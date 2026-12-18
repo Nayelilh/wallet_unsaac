@@ -1,14 +1,21 @@
-// Reto 2 — lib/features/wallet/presentation/widgets/movement_tile.dart
-// Recibe hideAmount para enmascarar el importe del movimiento.
 import 'package:flutter/material.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 
 class MovementTile extends StatelessWidget {
-  const MovementTile({super.key, required this.movement, this.hideAmount = false});
+  const MovementTile({
+    super.key,
+    required this.movement,
+    this.hideAmount = false,
+    this.onDelete,
+  });
 
   final Movement movement;
   final bool hideAmount;
+
+  /// Si se entrega, muestra el botón de eliminar. El tile no conoce el bloc:
+  /// solo avisa; la pantalla decide qué evento enviar.
+  final VoidCallback? onDelete;
 
   static const Color _incomeLight = Color(0xFF2E7D32);
   static const Color _incomeDark = Color(0xFF81C784);
@@ -27,8 +34,7 @@ class MovementTile extends StatelessWidget {
 
     return Card(
       child: ListTile(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: CircleAvatar(
           backgroundColor: accent.withValues(alpha: 0.12),
           child: Icon(
@@ -39,17 +45,32 @@ class MovementTile extends StatelessWidget {
             size: 20,
           ),
         ),
-        title: Text(movement.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
+        title: Text(
+          movement.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
         subtitle: Text(
           '${movement.category} · ${formatShortDate(movement.date)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: Text(amountText,
-            style: TextStyle(color: accent, fontWeight: FontWeight.w600)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              amountText,
+              style: TextStyle(color: accent, fontWeight: FontWeight.w600),
+            ),
+            if (onDelete != null)
+              IconButton(
+                tooltip: 'Eliminar ${movement.title}',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: onDelete,
+              ),
+          ],
+        ),
       ),
     );
   }
