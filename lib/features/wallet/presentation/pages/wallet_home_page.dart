@@ -1,279 +1,363 @@
-// lib/features/wallet/presentation/pages/wallet_home_page.dart
-// FUSIÓN Reto 2 + Reto 3 + Reto 4 (+ Reto 1 en el AppBar):
-// - Reto 3: BalanceCubit gobierna la carga (carga/éxito/error) y reemplaza
-//   al FutureBuilder; la pantalla no toca el repositorio.
-// - Reto 2: PrivacyCubit oculta/muestra todos los importes.
-// - Reto 4: selector de color semilla con BlocSelector.
-// - Reto 1: botón de ciclo de tema claro → oscuro → sistema.
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:wallet_unsaac/core/config/firebase_status.dart';
-import 'package:wallet_unsaac/core/theme/app_theme.dart';
-import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
-import 'package:wallet_unsaac/core/theme/theme_state.dart';
-import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/state/balance_cubit.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/state/balance_state.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/state/privacy_cubit.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/state/privacy_state.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
-/// Pantalla principal de Wallet UNSAAC.
+import '../../../../core/format.dart';
+import '../../../../core/theme/theme_cubit.dart';
+import '../../domain/entities/movement.dart';
+import '../../domain/entities/wallet_summary.dart';
+import '../blocs/movements/movements_bloc.dart';
+import '../blocs/movements/movements_event.dart';
+import '../blocs/movements/movements_state.dart';
+import '../widgets/movement_tile.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/edit_movement_dialog.dart';
+
+/// Pantalla sin logica de negocio: traduce estados a widgets y envia eventos.
 class WalletHomePage extends StatelessWidget {
-  const WalletHomePage({super.key, required this.firebaseStatus});
-
-  final FirebaseStatus firebaseStatus;
+  const WalletHomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        // Reto 3: el Cubit carga al crearse; el repositorio viene inyectado.
-        BlocProvider(
-          create: (ctx) =>
-              BalanceCubit(repository: ctx.read<WalletRepository>())..load(),
-        ),
-        // Reto 2: estado de privacidad de los importes.
-        BlocProvider(create: (_) => PrivacyCubit()),
-      ],
-      child: _WalletHomeView(firebaseStatus: firebaseStatus),
-    );
-  }
-}
-
-class _WalletHomeView extends StatelessWidget {
-  const _WalletHomeView({required this.firebaseStatus});
-
-  final FirebaseStatus firebaseStatus;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // Reto 1: el icono refleja el modo actual (claro / oscuro / sistema).
-    final mode = context.select((ThemeCubit c) => c.state.mode);
-    final (themeIcon, themeTip) = switch (mode) {
-      ThemeMode.light => (
-        Icons.light_mode_outlined,
-        'Tema claro (tocar para oscuro)',
-      ),
-      ThemeMode.dark => (
-        Icons.dark_mode_outlined,
-        'Tema oscuro (tocar para sistema)',
-      ),
-      ThemeMode.system => (
-        Icons.brightness_auto_outlined,
-        'Tema del sistema (tocar para claro)',
-      ),
-    };
-
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 20,
-        title: Row(
-          children: [
-            Icon(
-              Icons.account_balance_wallet_rounded,
-              color: theme.colorScheme.primary,
+    // Reto 3: BlocListener que reacciona solo a Failure nuevos.
+    return BlocListener<MovementsBloc, MovementsState>(
+      listenWhen: (previous, current) =>
+          current is MovementsFailure && previous != current,
+      listener: (context, state) {
+        if (state is! MovementsFailure) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(state.message),
+              action: SnackBarAction(
+                label: 'Reintentar',
+                onPressed: () => context
+                    .read<MovementsBloc>()
+                    .add(const MovementsStarted()),
+              ),
             ),
-            const SizedBox(width: 8),
-            const Text(
-              'Wallet UNSAAC',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+          );
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Wallet UNSAAC'),
+          actions: [
+            IconButton(
+              tooltip: 'Cambiar tema',
+              icon: const Icon(Icons.brightness_6),
+              onPressed: () => context.read<ThemeCubit>().toggle(),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Mas acciones',
+              onSelected: (_) => _confirmClear(context),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'clear', child: Text('Vaciar historial')),
+              ],
             ),
           ],
         ),
-        actions: [
-          // Reto 4: selector de color semilla (el icono refleja el color activo).
-          IconButton(
-            tooltip: 'Color de tema',
-            icon: BlocSelector<ThemeCubit, ThemeState, Color>(
-              selector: (s) => s.seedColor,
-              builder: (_, seed) => Icon(Icons.palette_outlined, color: seed),
-            ),
-            onPressed: () => _showSeedPicker(context),
-          ),
-          // Reto 2: ocultar/mostrar todos los importes.
-          IconButton(
-            tooltip: context.select((PrivacyCubit c) => c.state.balanceHidden)
-                ? 'Mostrar importes'
-                : 'Ocultar importes',
-            icon: Icon(
-              context.select((PrivacyCubit c) => c.state.balanceHidden)
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
-            ),
-            onPressed: () => context.read<PrivacyCubit>().toggle(),
-          ),
-          // Reto 1: ciclo claro → oscuro → sistema → claro.
-          IconButton(
-            tooltip: themeTip,
-            icon: Icon(themeIcon),
-            onPressed: () => context.read<ThemeCubit>().cycle(),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      // Reto 3: la pantalla solo reacciona al estado del BalanceCubit.
-      body: BlocBuilder<BalanceCubit, BalanceState>(
-        builder: (context, state) {
-          return switch (state) {
-            BalanceInitial _ || BalanceLoading _ => const Center(
-              child: CircularProgressIndicator(),
-            ),
-            BalanceFailure(:final message) => _ErrorView(
-              message: message,
-              onRetry: () => context.read<BalanceCubit>().load(),
-            ),
-            BalanceSuccess(:final summary) =>
-              // Reto 2: el estado de privacidad envuelve la lista.
-              BlocBuilder<PrivacyCubit, PrivacyState>(
-                builder: (context, privacy) => RefreshIndicator(
-                  onRefresh: () => context.read<BalanceCubit>().load(),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                    children: [
-                      BalanceCard(
-                        summary: summary,
-                        hideBalance: privacy.balanceHidden,
-                        onTogglePrivacy: () =>
-                            context.read<PrivacyCubit>().toggle(),
-                      ),
-                      const SizedBox(height: 20),
-                      for (final m in summary.movements) ...[
-                        MovementTile(
-                          movement: m,
-                          hideAmount: privacy.balanceHidden,
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      const SizedBox(height: 12),
-                      FirebaseStatusCard(status: firebaseStatus),
-                    ],
-                  ),
-                ),
-              ),
-          };
-        },
+        body: BlocBuilder<MovementsBloc, MovementsState>(
+          // Un cambio de filtro no reconstruye la tarjeta de saldo.
+          buildWhen: (p, c) {
+            if (p is MovementsReady && c is MovementsReady) {
+              return p.summary != c.summary || p.isSaving != c.isSaving;
+            }
+            return true;
+          },
+          builder: (context, state) => switch (state) {
+            MovementsInitial() ||
+            MovementsLoading() =>
+              const Center(child: CircularProgressIndicator()),
+            // Fallo de carga inicial: vista de error. Fallo de alta/baja:
+            // la lista se mantiene visible gracias a `previous`.
+            MovementsFailure(:final message, :final previous) =>
+              previous == null
+                  ? _ErrorView(message: message)
+                  : _WalletContent(summary: previous.summary, isSaving: false),
+            MovementsReady(:final summary, :final isSaving) =>
+              _WalletContent(summary: summary, isSaving: isSaving),
+          },
+        ),
       ),
     );
   }
+}
 
-  /// Reto 4: hoja inferior con los colores semilla disponibles.
-  void _showSeedPicker(BuildContext context) {
-    showModalBottomSheet<void>(
+Future<void> _confirmClear(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Vaciar historial'),
+      content: const Text('Se eliminaran todos los movimientos. ¿Continuar?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Vaciar'),
+        ),
+      ],
+    ),
+  );
+  if (ok == true && context.mounted) {
+    context.read<MovementsBloc>().add(const MovementsCleared());
+  }
+}
+
+/// Reto 1: formulario minimo (titulo y monto). Devuelve el movimiento editado.
+  /// Abre el formulario y envía el evento solo si hubo un cambio real.
+  Future<void> _editMovement(BuildContext context, Movement movement) async {
+    final bloc = context.read<MovementsBloc>();
+    final edited = await showDialog<Movement>(
       context: context,
-      showDragHandle: true,
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Color de tema',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  for (final seed in AppTheme.seeds)
-                    BlocSelector<ThemeCubit, ThemeState, Color>(
-                      selector: (s) => s.seedColor,
-                      builder: (_, active) => _SeedDot(
-                        color: seed,
-                        selected: seed == active,
-                        onTap: () {
-                          sheetCtx.read<ThemeCubit>().setSeedColor(seed);
-                          Navigator.pop(sheetCtx);
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => EditMovementDialog(movement: movement),
+    );
+    if (edited == null || edited == movement) return;
+    bloc.add(MovementUpdated(edited));
+  }
+
+class _EditMovementDialog extends StatefulWidget {
+  const _EditMovementDialog({required this.movement});
+
+  final Movement movement;
+
+  @override
+  State<_EditMovementDialog> createState() => _EditMovementDialogState();
+}
+
+class _EditMovementDialogState extends State<_EditMovementDialog> {
+  late final TextEditingController _title;
+  late final TextEditingController _amount;
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _title = TextEditingController(text: widget.movement.title);
+    _amount =
+        TextEditingController(text: widget.movement.amount.toStringAsFixed(2));
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _amount.dispose();
+    super.dispose();
+  }
+
+  double? _parseAmount(String? text) =>
+      double.tryParse((text ?? '').trim().replaceAll(',', '.'));
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(
+      context,
+      widget.movement.copyWith(
+        title: _title.text.trim(),
+        amount: _parseAmount(_amount.text),
       ),
     );
   }
-}
-
-/// Círculo de color semilla con marca de selección (Reto 4).
-class _SeedDot extends StatelessWidget {
-  const _SeedDot({
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(28),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: selected
-              ? Border.fromBorderSide(
-                  BorderSide(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    width: 3,
-                    strokeAlign: BorderSide.strokeAlignOutside,
-                  ),
-                )
-              : null,
-        ),
-        child: selected ? const Icon(Icons.check, color: Colors.white) : null,
-      ),
-    );
-  }
-}
-
-/// Vista de error con botón Reintentar (Reto 3).
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-
-  final String message;
-  final Future<void> Function() onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+    return AlertDialog(
+      title: const Text('Editar movimiento'),
+      content: Form(
+        key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_rounded, size: 56, color: scheme.error),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
+            TextFormField(
+              controller: _title,
+              decoration: const InputDecoration(labelText: 'Titulo'),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Ingresa un titulo' : null,
             ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Reintentar'),
+            TextFormField(
+              controller: _amount,
+              decoration: const InputDecoration(labelText: 'Monto (S/)'),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              validator: (v) {
+                final value = _parseAmount(v);
+                return (value == null || value <= 0)
+                    ? 'Ingresa un monto mayor que cero'
+                    : null;
+              },
             ),
           ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Guardar')),
+      ],
+    );
+  }
+}
+
+Movement _demoMovement(MovementType type) => Movement(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      title: type == MovementType.income
+          ? 'Ingreso de demostracion'
+          : 'Egreso de demostracion',
+      category: 'Demo',
+      amount: type == MovementType.income ? 50 : 20,
+      type: type,
+      date: DateTime.now(),
+    );
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 48),
+            const SizedBox(height: 12),
+            Text(message),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () =>
+                  context.read<MovementsBloc>().add(const MovementsStarted()),
+              child: const Text('Reintentar carga'),
+            ),
+          ],
+        ),
+      );
+}
+
+class _WalletContent extends StatelessWidget {
+  const _WalletContent({required this.summary, required this.isSaving});
+
+  final WalletSummary summary;
+  final bool isSaving;
+
+  @override
+  Widget build(BuildContext context) {
+    final bloc = context.read<MovementsBloc>();
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Hola, estudiante UNSAAC',
+            style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Saldo disponible'),
+                Text(formatMoney(summary.balance),
+                    style: Theme.of(context).textTheme.headlineMedium),
+                const SizedBox(height: 8),
+                Text('Ingresos: ${formatMoney(summary.totalIncome)}  ·  '
+                    'Egresos: ${formatMoney(summary.totalExpense)}'),
+              ],
+            ),
+          ),
+        ),
+        // Reto 2: indicador de guardado sin ocultar la lista.
+        if (isSaving) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('Guardando…'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () =>
+                    bloc.add(MovementAdded(_demoMovement(MovementType.income))),
+                icon: const Icon(Icons.add),
+                label: const Text('Ingreso'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => bloc
+                    .add(MovementAdded(_demoMovement(MovementType.expense))),
+                icon: const Icon(Icons.remove),
+                label: const Text('Egreso'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        // Reto 4: selector de filtro (solo reconstruye cuando cambia el filtro).
+        BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
+          selector: (state) =>
+              state.readyOrPrevious?.filter ?? MovementFilter.all,
+          builder: (context, filter) => SegmentedButton<MovementFilter>(
+            segments: const [
+              ButtonSegment(value: MovementFilter.all, label: Text('Todos')),
+              ButtonSegment(
+                  value: MovementFilter.income, label: Text('Ingresos')),
+              ButtonSegment(
+                  value: MovementFilter.expense, label: Text('Egresos')),
+            ],
+            selected: {filter},
+            onSelectionChanged: (s) =>
+                bloc.add(MovementsFilterChanged(s.first)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Reto 4: BlocSelector reconstruye solo la lista. La tupla compara el
+        // filtro por valor y la lista por identidad (cambia solo si el repo
+        // devuelve una lista nueva).
+        BlocSelector<MovementsBloc, MovementsState,
+            (MovementFilter, List<Movement>)>(
+          selector: (state) {
+            final ready = state.readyOrPrevious;
+            return ready == null
+                ? (MovementFilter.all, const <Movement>[])
+                : (ready.filter, ready.summary.movements);
+          },
+          builder: (context, data) {
+            final visible = data.$1.apply(data.$2);
+            if (visible.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(child: Text('No hay movimientos para mostrar.')),
+              );
+            }
+            return Column(
+              children: [
+                for (final m in visible)
+                  MovementTile(
+                    key: ValueKey(m.id),
+                    movement: m,
+                    onDelete: () => bloc.add(MovementRemoved(m.id)),
+                    onEdit: () => _editMovement(context, m),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.cloud_off),
+            title: Text('Firebase: no configurado'),
+            subtitle: Text('Modo local. Configuralo antes de la Sesion 3.'),
+          ),
+        ),
+      ],
     );
   }
 }

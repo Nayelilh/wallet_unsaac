@@ -1,23 +1,23 @@
-import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:equatable/equatable.dart';
 
-/// Resumen financiero que consume la pantalla principal.
-///
-/// Los totales se calculan en el dominio, no en la interfaz: así la misma
-/// lógica sirve para la pantalla, las pruebas y, más adelante, Firestore.
-class WalletSummary {
-  const WalletSummary({required this.movements});
+import 'movement.dart';
+
+/// Agregado del dominio: calcula ingresos, egresos y saldo.
+class WalletSummary extends Equatable {
+  const WalletSummary(this.movements);
 
   final List<Movement> movements;
 
-  double get income => movements
-      .where((movement) => movement.isIncome)
-      .fold(0, (total, movement) => total + movement.amount);
+  double get totalIncome => movements
+      .where((m) => m.type == MovementType.income)
+      .fold<double>(0, (sum, m) => sum + m.amount);
 
-  double get expenses => movements
-      .where((movement) => !movement.isIncome)
-      .fold(0, (total, movement) => total + movement.amount);
+  double get totalExpense => movements
+      .where((m) => m.type == MovementType.expense)
+      .fold<double>(0, (sum, m) => sum + m.amount);
 
-  double get balance => income - expenses;
+  double get balance => totalIncome - totalExpense;
 
-  bool get isEmpty => movements.isEmpty;
+  @override
+  List<Object?> get props => [movements];
 }

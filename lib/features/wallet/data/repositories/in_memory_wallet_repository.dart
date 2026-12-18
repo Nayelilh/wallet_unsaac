@@ -1,84 +1,66 @@
-import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
-import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
-import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
+import '../../domain/entities/movement.dart';
+import '../../domain/entities/wallet_summary.dart';
+import '../../domain/repositories/wallet_repository.dart';
 
-/// Implementación de demostración con datos en memoria.
-///
-/// Simula latencia de red para que la interfaz muestre un estado de carga real.
-/// No guarda cambios: los datos se reinician al cerrar la aplicación.
 class InMemoryWalletRepository implements WalletRepository {
   InMemoryWalletRepository({
-    this.latency = const Duration(milliseconds: 350),
-    List<Movement>? movements,
-  }) : _movements = movements ?? _demoMovements;
+    List<Movement>? seed,
+    Duration latency = const Duration(milliseconds: 350),
+  })  : _movements = List<Movement>.of(seed ?? _demoMovements),
+        _latency = latency;
 
-  final Duration latency;
+  // Copia propia: la lista recibida (o la de demostracion) no se muta.
   final List<Movement> _movements;
+  final Duration _latency;
 
   @override
   Future<WalletSummary> loadSummary() async {
-    if (latency > Duration.zero) {
-      await Future<void>.delayed(latency);
-    }
-    return WalletSummary(movements: List<Movement>.unmodifiable(_movements));
+    await _simulateNetwork();
+    return _snapshot();
   }
 
-  static final List<Movement> _demoMovements = <Movement>[
-    Movement(
-      id: 'tx-001',
-      title: 'Sueldo de prácticas',
-      category: 'Trabajo',
-      amount: 1200,
-      type: MovementType.income,
-      date: DateTime(2026, 11, 2),
-    ),
-    Movement(
-      id: 'tx-002',
-      title: 'Beca de comedor',
-      category: 'Beca',
-      amount: 450,
-      type: MovementType.income,
-      date: DateTime(2026, 11, 3),
-    ),
-    Movement(
-      id: 'tx-003',
-      title: 'Venta de apuntes',
-      category: 'Ingreso extra',
-      amount: 120,
-      type: MovementType.income,
-      date: DateTime(2026, 11, 5),
-    ),
-    Movement(
-      id: 'tx-004',
-      title: 'Pensión universitaria',
-      category: 'Educación',
-      amount: 350,
-      type: MovementType.expense,
-      date: DateTime(2026, 11, 4),
-    ),
-    Movement(
-      id: 'tx-005',
-      title: 'Pasajes al campus',
-      category: 'Transporte',
-      amount: 48,
-      type: MovementType.expense,
-      date: DateTime(2026, 11, 6),
-    ),
-    Movement(
-      id: 'tx-006',
-      title: 'Almuerzo en el comedor',
-      category: 'Alimentación',
-      amount: 7.50,
-      type: MovementType.expense,
-      date: DateTime(2026, 11, 6),
-    ),
-    Movement(
-      id: 'tx-007',
-      title: 'Plan de internet',
-      category: 'Servicios',
-      amount: 89.90,
-      type: MovementType.expense,
-      date: DateTime(2026, 11, 7),
-    ),
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    await _simulateNetwork();
+    _movements.insert(0, movement);
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    await _simulateNetwork();
+    final index = _movements.indexWhere((m) => m.id == movement.id);
+    if (index != -1) _movements[index] = movement; // no duplica, mantiene posicion
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> removeMovement(String id) async {
+    await _simulateNetwork();
+    _movements.removeWhere((m) => m.id == id);
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> clearMovements() async {
+    await _simulateNetwork();
+    _movements.clear();
+    return _snapshot();
+  }
+
+  /// Vista inmutable: la interfaz no puede alterar el estado interno.
+  WalletSummary _snapshot() =>
+      WalletSummary(List<Movement>.unmodifiable(_movements));
+
+  Future<void> _simulateNetwork() => Future<void>.delayed(_latency);
+
+  static final List<Movement> _demoMovements = [
+    Movement(id: 'd1', title: 'Beca de alimentacion', category: 'Beca', amount: 450, type: MovementType.income, date: DateTime(2026, 11, 2)),
+    Movement(id: 'd2', title: 'Menu universitario', category: 'Comida', amount: 12.5, type: MovementType.expense, date: DateTime(2026, 11, 3)),
+    Movement(id: 'd3', title: 'Pasaje Cusco centro', category: 'Transporte', amount: 4, type: MovementType.expense, date: DateTime(2026, 11, 4)),
+    Movement(id: 'd4', title: 'Apoyo familiar', category: 'Familia', amount: 300, type: MovementType.income, date: DateTime(2026, 11, 5)),
+    Movement(id: 'd5', title: 'Fotocopias del curso', category: 'Estudios', amount: 18, type: MovementType.expense, date: DateTime(2026, 11, 6)),
+    Movement(id: 'd6', title: 'Venta de apuntes', category: 'Extra', amount: 60, type: MovementType.income, date: DateTime(2026, 11, 7)),
+    Movement(id: 'd7', title: 'Recarga de celular', category: 'Servicios', amount: 20, type: MovementType.expense, date: DateTime(2026, 11, 8)),
   ];
 }

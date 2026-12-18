@@ -1,89 +1,101 @@
-# Wallet UNSAAC
+# Wallet UNSAAC — Sesión 2 (taller + retos 1 a 4)
 
-Aplicativo móvil de finanzas personales para estudiantes, desarrollado en Flutter.
-Proyecto del curso **Desarrollo de Software II (IF616BIN)** — Escuela Profesional de
-Ingeniería Informática y de Sistemas, Universidad Nacional de San Antonio Abad del Cusco
-(UNSAAC). Semestre académico 2026-II.
+Proyecto guía de **Desarrollo de Software II (IF616BIN)** · UNSAAC · Semestre 2026-II.
+Entregable **D1**.
 
-- **Estudiante:** Nayeli Constantina Labra Huaita
-- **Código:** 195048
-- **Docente:** Mtro. Ing. Yover Collantes Valer
-- **Entrega:** Unidad II — Sesión 1 (cuatro retos individuales)
+## Estado verificado
 
-## Qué hace la app
+| Comando | Resultado esperado |
+|---|---|
+| `flutter analyze` | Sin observaciones |
+| `flutter test` | Todas las pruebas aprobadas (14 nuevas de la sesión + las de la Sesión 1) |
 
-Muestra el saldo, los ingresos, los egresos y la lista de movimientos de una billetera
-personal. Los datos de demostración viven en memoria y simulan una pequeña latencia de red.
-
-## Retos de la Sesión 1
-
-| Reto | Descripción | Archivos principales |
-|---|---|---|
-| 1 | **Tema persistente**: el modo claro / oscuro / sistema se guarda con `shared_preferences` y se lee antes de `runApp`. | `core/theme/theme_preferences.dart`, `theme_cubit.dart`, `main.dart` |
-| 2 | **Saldo privado**: un botón de ojo oculta y muestra todos los importes mediante un `PrivacyCubit`. | `presentation/state/privacy_cubit.dart`, `widgets/balance_card.dart`, `widgets/movement_tile.dart` |
-| 3 | **Estados de carga, éxito y error**: un `BalanceCubit` con estados sellados reemplaza al `FutureBuilder`, con botón Reintentar. | `presentation/state/balance_cubit.dart`, `balance_state.dart` |
-| 4 | **Color semilla configurable**: cuatro colores aplicados con `ColorScheme.fromSeed` en modo claro y oscuro. | `core/theme/app_theme.dart`, `theme_state.dart`, `pages/wallet_home_page.dart` |
-
-## Arquitectura
-
-Arquitectura por capas con gestión de estado mediante **Cubit** (`flutter_bloc`):
-
-```
-lib/
-├── main.dart              # Punto de entrada: lee el tema guardado antes de runApp
-├── app.dart               # Raíz de la app e inyección de dependencias
-├── core/
-│   ├── config/            # Inicialización defensiva de Firebase
-│   ├── theme/             # Tema, modo, color semilla y almacenamiento
-│   └── utils/             # Formato de moneda y fechas
-└── features/wallet/
-    ├── domain/            # Entidades y contrato del repositorio
-    ├── data/              # Repositorio en memoria
-    └── presentation/      # Cubits, estados, widgets y pantalla principal
-```
+> Completa aquí la salida real de tu máquina (versión de Flutter/Dart y número de pruebas).
 
 ## Requisitos
 
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) (canal estable; desarrollado
-  con la versión 3.47.5)
-- Android Studio con un emulador (AVD) o un dispositivo Android. También puede ejecutarse
-  en Chrome para una prueba rápida.
+- Flutter 3.41.1 (verificación) / Dart 3.11.0
+- flutter_bloc 9.1.1 · equatable 3.0.0 · bloc_test 10.0.0 (dev)
 
-## Cómo ejecutarlo
+## Puesta en marcha
 
 ```bash
-git clone https://github.com/Nayelilh/wallet_unsaac.git
-cd wallet_unsaac
+git clone <url-del-repositorio>
+cd wallet-unsaac-apellido-nombre
 flutter pub get
+flutter analyze
+flutter test
 flutter run
 ```
 
-Para ejecutarlo en el navegador: `flutter run -d chrome`.
+## Configuración de Firebase
 
-## Pruebas y análisis
+La app abre en **modo local** ("Firebase: no configurado") mientras `firebase_options.dart`
+conserve los marcadores. Para configurarlo:
 
-```bash
-flutter analyze   # análisis estático
-flutter test      # pruebas unitarias y de widgets
+1. Crear un proyecto en la consola de Firebase.
+2. Instalar las herramientas: `dart pub global activate flutterfire_cli`.
+3. Ejecutar `flutterfire configure` y elegir la plataforma Android.
+4. Se genera `lib/firebase_options.dart`. En el repositorio público se conserva solo la plantilla,
+   **sin credenciales reales**.
+5. `google-services.json`, `key.properties`, `*.jks`, `*.keystore` y `serviceAccountKey.json`
+   están en `.gitignore` y **nunca** se versionan.
+
+## Estructura y regla de dependencia
+
+```
+lib/
+  core/                         # tema, formato
+  features/wallet/
+    domain/                     # entidades + contrato (no depende de nada)
+    data/                       # implementación del repositorio
+    presentation/
+      blocs/movements/          # eventos, estados, bloc
+      pages/  widgets/          # solo traducen estados a widgets
 ```
 
-Pruebas incluidas, una por reto:
+Regla: `presentation → domain ← data`. La presentación y el dominio no conocen la infraestructura.
 
-- `test/theme_persistence_test.dart` — Reto 1
-- `test/privacy_test.dart` — Reto 2
-- `test/balance_cubit_test.dart` — Reto 3
-- `test/theme_seed_test.dart` — Reto 4
+## Flujo BLoC
 
-## Firebase
+| Evento | Carga útil | Estados emitidos |
+|---|---|---|
+| `MovementsStarted` | — | `Loading` → `Ready` / `Failure` |
+| `MovementAdded` | `Movement` | `Ready` / `Failure` |
+| `MovementRemoved` | `String id` | `Ready` / `Failure` |
+| `MovementsCleared` | — | `Ready` / `Failure` |
 
-El proyecto incluye la preparación para Firebase, pero **no requiere configuración** para
-funcionar. Mientras `lib/firebase_options.dart` conserve los valores `REEMPLAZAR_...`, la
-app arranca en modo local y muestra "Firebase: no configurado (modo local)". No es un error.
+Decisiones: estados exclusivos con jerarquía sellada; `Equatable` en entidades y estados;
+alta y baja no emiten `Loading` (la lista sigue visible); el repositorio devuelve el resumen
+actualizado; `removeMovement` es idempotente; el bloc captura `Exception`, no `Error`.
 
-Para conectarla a un proyecto propio, ejecuta `flutterfire configure`. No subas
-credenciales reales a un repositorio público.
+## Pruebas
 
-## Dependencias principales
+| Archivo | Pruebas | Qué verifica |
+|---|---|---|
+| `movements_bloc_test.dart` | 9 | inicial, carga, alta, baja, supresión, limpieza, errores |
+| `movements_state_test.dart` | 5 | igualdad de estados y eventos |
 
-`flutter_bloc`, `equatable`, `shared_preferences`, `firebase_core` y, para pruebas,
-`bloc_test`.
+## Errores frecuentes
+
+- `ProviderNotFoundException`: el provider está debajo del consumidor.
+- La prueba espera `Loading` en alta/baja: esos manejadores no lo emiten.
+- La pantalla no cambia: se usó `context.read` para pintar en vez de `BlocBuilder`.
+
+## Fuentes
+
+Bloc Library (bloclibrary.dev) · Flutter Team (docs.flutter.dev/testing) · Dart Team (class modifiers) ·
+Angelov, F. (2025/2026) paquetes flutter_bloc, bloc_test y equatable.
+
+## Retos
+
+| Reto | Qué se agregó | Pruebas |
+|---|---|---|
+| 1. Edición | `Movement.copyWith` (sin `id`), `MovementUpdated`, `updateMovement`, diálogo de edición | `test/retos_bloc_test.dart` |
+| 2. Guardado visible | `MovementsReady.isSaving` + `copyWith`; secuencia `[Ready(saving), Ready]` | idem |
+| 3. Error visible y reintento | `BlocListener` + `SnackBar` con «Reintentar»; `MovementsFailure.previous`; `WalletApp(repository:)` | idem + `wallet_failure_widget_test.dart` |
+| 4. Filtro por tipo | `MovementFilter`, `visibleMovements`, `MovementsFilterChanged`, `BlocSelector` | idem (3 pruebas obligatorias + 2) |
+
+Decisiones: en un fallo de alta/baja se emite `Failure(previous: lastReady)` para que la lista no
+desaparezca y `isSaving` no quede atascado; el filtro vive en el estado de presentación, no en
+`WalletSummary`; `copyWith` de `Movement` no permite cambiar el `id`.

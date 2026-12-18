@@ -1,55 +1,50 @@
-// Reto 2 — lib/features/wallet/presentation/widgets/movement_tile.dart
-// Recibe hideAmount para enmascarar el importe del movimiento.
 import 'package:flutter/material.dart';
-import 'package:wallet_unsaac/core/utils/money.dart';
-import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+
+import '../../../../core/format.dart';
+import '../../domain/entities/movement.dart';
 
 class MovementTile extends StatelessWidget {
-  const MovementTile({super.key, required this.movement, this.hideAmount = false});
+  const MovementTile({
+    super.key,
+    required this.movement,
+    required this.onDelete,
+    required this.onEdit,
+  });
 
   final Movement movement;
-  final bool hideAmount;
-
-  static const Color _incomeLight = Color(0xFF2E7D32);
-  static const Color _incomeDark = Color(0xFF81C784);
+  final VoidCallback onDelete;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = movement.isIncome
-        ? (isDark ? _incomeDark : _incomeLight)
-        : scheme.error;
-
-    final amountText = hideAmount
-        ? 'S/ ••••••'
-        : '${movement.isIncome ? '+' : '-'} ${MoneyFormat.soles(movement.amount)}';
-
-    return Card(
-      child: ListTile(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: accent.withValues(alpha: 0.12),
-          child: Icon(
-            movement.isIncome
-                ? Icons.south_west_rounded
-                : Icons.north_east_rounded,
-            color: accent,
-            size: 20,
+    final color = movement.isIncome ? Colors.green.shade700 : Colors.red.shade700;
+    final sign = movement.isIncome ? '+' : '-';
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: color.withValues(alpha: 0.12),
+        child: Icon(
+          movement.isIncome ? Icons.arrow_downward : Icons.arrow_upward,
+          color: color,
+        ),
+      ),
+      title: Text(movement.title),
+      subtitle: Text('${movement.category} · ${formatDate(movement.date)}'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('$sign ${formatMoney(movement.amount)}',
+              style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+          IconButton(
+            tooltip: 'Editar ${movement.title}',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: onEdit,
           ),
-        ),
-        title: Text(movement.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(
-          '${movement.category} · ${formatShortDate(movement.date)}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: Text(amountText,
-            style: TextStyle(color: accent, fontWeight: FontWeight.w600)),
+          IconButton(
+            tooltip: 'Eliminar ${movement.title}',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: onDelete,
+          ),
+        ],
       ),
     );
   }
