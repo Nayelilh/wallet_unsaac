@@ -1,17 +1,174 @@
-# wallet_unsaac
+# Wallet UNSAAC — Sesión 2: flujo BLoC de movimientos (entregable D1)
 
-A new Flutter project.
+Aplicativo de finanzas personales del curso **Desarrollo de Software II
+(IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
+UNSAAC. Autora: **Nayeli Constantina Labra Huaita** (código 195048).
 
-## Getting Started
+Sobre el proyecto de la Sesión 1 (tema persistente, saldo privado, color
+semilla y Firebase), la Sesión 2 agrega un **`MovementsBloc`** con eventos y
+estados sellados, un repositorio con alta, baja, edición y limpieza, una
+pantalla sin lógica de negocio y pruebas con `bloc_test`. Los datos siguen
+siendo de demostración en memoria; Firestore llega en la Sesión 5.
 
-This project is a starting point for a Flutter application.
+## Estado verificado
 
-A few resources to get you started if this is your first Flutter project:
+| Verificación | Resultado |
+|---|---|
+| `flutter --version` | <pega aquí tu versión de Flutter y Dart> |
+| `flutter analyze` | Sin observaciones |
+| `flutter test` | 52 pruebas aprobadas |
+| Plataforma | Android (emulador) |
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+> **Punto de partida y pruebas retiradas.** El proyecto partió de **17
+> pruebas** (Sesión 1). Se retiraron las 3 pruebas del antiguo `BalanceCubit`
+> porque el `MovementsBloc` asumió su responsabilidad (carga, error y
+> reintento), y se agregaron las pruebas del bloc, de los estados y de los
+> cuatro retos.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Puesta en marcha
+
+```bash
+git clone https://github.com/Nayelilh/wallet_unsaac.git
+cd wallet_unsaac
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+La app abre con saldo `S/ 1,274.60` y siete movimientos. **Ingreso** y
+**Egreso** registran un movimiento de demostración, la papelera elimina, el
+lápiz edita (Reto 1), el selector **Todos / Ingresos / Egresos** filtra
+(Reto 4) y el menú ⋮ → **Vaciar historial** borra todo tras confirmar.
+
+Modos de demostración de errores (no necesitan red ni Firebase):
+
+```bash
+flutter run --dart-define=SIMULAR_ERROR=lento   # alta con 2 s de latencia
+flutter run --dart-define=SIMULAR_ERROR=alta    # la primera escritura falla
+flutter run --dart-define=SIMULAR_ERROR=carga   # la primera carga falla
+```
+
+## Configurar Firebase
+
+El repositorio **no contiene credenciales**: `lib/firebase_options.dart` es
+una plantilla con marcadores `REEMPLAZAR_...`, y con ella la app arranca en
+modo local. Para conectarla a un proyecto propio:
+
+1. Crear un proyecto en <https://console.firebase.google.com/>.
+2. Instalar las herramientas y autenticarse:
+
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   dart pub global activate flutterfire_cli
+   ```
+
+3. Generar la configuración:
+
+   ```bash
+   flutterfire configure
+   ```
+
+4. Si FlutterFire modifica archivos de Gradle para usar `google-services.json`,
+   revertirlos con `git restore android/`, porque ese JSON está excluido del
+   repositorio.
+5. **No versionar las credenciales.** Para que Git ignore el archivo local con
+   claves reales sin borrar la plantilla publicada:
+
+   ```bash
+   git update-index --skip-worktree lib/firebase_options.dart
+   ```
+
+`.gitignore` excluye `google-services.json`, `GoogleService-Info.plist`,
+`key.properties`, `*.jks`, `*.keystore` y `serviceAccountKey.json`.
+
+## Estructura y regla de dependencia
+
+```text
+lib/
+├── main.dart, app.dart     # arranque y composición de providers
+├── core/                   # tema, configuración de Firebase, utilidades
+└── features/wallet/
+    ├── domain/             # Movement, WalletSummary, WalletRepository
+    ├── data/repositories/  # InMemoryWalletRepository, FlakyWalletRepository
+    └── presentation/
+        ├── blocs/movements/  # eventos, estados, filtro y bloc
+        ├── state/            # PrivacyCubit
+        ├── pages/            # wallet_home_page
+        └── widgets/          # balance_card, movement_tile, ...
+```
+
+**Regla de dependencia:** `presentation → domain ← data`. El dominio no
+importa Flutter ni Firebase. El bloc depende del contrato `WalletRepository`,
+no de la implementación en memoria.
+
+## Flujo BLoC de movimientos
+
+| Eventos (`sealed MovementsEvent`) | Qué pide |
+|---|---|
+| `MovementsStarted` | Carga inicial y botón Reintentar. |
+| `MovementAdded` | Registrar un movimiento. |
+| `MovementRemoved` | Eliminar un movimiento. |
+| `MovementsCleared` | Vaciar el historial. |
+| `MovementUpdated` | Reemplazar un movimiento editado (Reto 1). |
+| `MovementsFilterChanged` | Cambiar el filtro por tipo (Reto 4). |
+
+| Estados (`sealed MovementsState`) | Vista |
+|---|---|
+| `MovementsInitial` / `MovementsLoading` | Indicador de progreso. |
+| `MovementsReady(summary, isSaving, filter)` | Saldo, acciones y lista. |
+| `MovementsFailure(message, summary)` | Sin `summary`: vista de error. Con `summary`: lista + SnackBar. |
+
+Decisiones de diseño:
+
+1. **Eventos en lugar de métodos de un Cubit:** cada intención queda nombrada
+   y se prueba por separado.
+2. **El repositorio devuelve el resumen actualizado:** el bloc no hace una
+   segunda lectura ni calcula totales; el saldo sale del dominio.
+3. **Solo la carga inicial emite `Loading`:** en alta, baja y edición la lista
+   ya está visible y un indicador de pantalla completa la ocultaría.
+4. **Igualdad por valor (`Equatable`):** el bloc no emite estados idénticos.
+5. **`emit.isDone` antes y después de cada `await`:** evita un `StateError` si
+   el bloc se cierra mientras espera.
+
+## Retos
+
+| Reto | Rama | Qué se implementó |
+|---|---|---|
+| 1. Edición | `reto-1` | `copyWith` sin `id`, `MovementUpdated`, `updateMovement` y formulario con validación. |
+| 2. Guardado visible | `reto-2` | `isSaving` en `MovementsReady` y «Guardando…» con barra de progreso. |
+| 3. Error visible | `reto-3` | `MovementsFailure` con el último resumen, `BlocListener` con `listenWhen` y SnackBar con «Reintentar». |
+| 4. Filtro | `reto-4` | `MovementFilter`, `BlocSelector` y `buildWhen` para no reconstruir la tarjeta de saldo. |
+
+> **Nota sobre el historial.** La implementación de la edición (Reto 1) se
+> desarrolló junto con el Reto 2 y quedó integrada en el commit `0b79760`. La
+> rama `reto-1` contiene las pruebas del formulario de edición (validación,
+> coma decimal y cancelación).
+
+## Pruebas
+
+`flutter test` ejecuta **52 pruebas**: bloc (carga, alta, baja, limpieza,
+errores y supresión de emisiones), igualdad por valor, y las de cada reto
+(edición, `isSaving`, error con reintento y filtro). Las tres obligatorias de
+D1 son: *inicia en `MovementsInitial`*, *emite el resumen con el movimiento
+nuevo al agregar* y *emite el resumen sin el movimiento al eliminar*.
+
+## Historial y ramas
+
+- `main`: versión entregada. `sesion-02`: trabajo de la sesión.
+- `reto-1` … `reto-4`: una rama por reto, integradas con `--no-ff`.
+- Etiquetas: `sesion-01-retos` y `sesion-02-d1` (este entregable).
+
+## Uso de IA
+
+<Escribe aquí, con tus palabras y con honestidad: qué herramienta usaste, para
+qué (código, pruebas, explicaciones, diagnóstico de errores de Git) y qué
+revisaste y ejecutaste tú. Termina diciendo que puedes explicar cada archivo.>
+
+## Referencias
+
+- Angelov, F. (2026). *bloc_test* [Software]. https://pub.dev/packages/bloc_test
+- Bloc Library. (2026). *Bloc library documentation*. https://bloclibrary.dev/
+- Collantes Valer, Y. (2026). *Guía de aplicación — Sesión 2: Primer flujo BLoC y pruebas unitarias* [Material de curso]. UNSAAC.
+- Google. (2026). *Testing Flutter apps*. https://docs.flutter.dev/testing/overview
