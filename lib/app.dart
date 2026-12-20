@@ -10,6 +10,7 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
+import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
 
 /// Raíz de la aplicación.
 ///
@@ -21,6 +22,20 @@ import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_pag
 ///
 /// `lazy: false` crea el bloc de inmediato y `..add(MovementsStarted())`
 /// inicia la carga para evitar un parpadeo de estado inicial.
+const _simulate = String.fromEnvironment('SIMULAR_ERROR');
+
+/// Con `--dart-define=SIMULAR_ERROR=lento|alta|carga` usa un repositorio de
+/// demostración. Sin la bandera, usa el repositorio en memoria normal.
+WalletRepository _buildRepository() {
+  final base = InMemoryWalletRepository();
+  return switch (_simulate) {
+    'lento' => FlakyWalletRepository(base),
+    'alta' => FlakyWalletRepository(base, failWrites: 1),
+    'carga' => FlakyWalletRepository(base, failLoads: 1),
+    _ => base,
+  };
+}
+
 class WalletApp extends StatelessWidget {
   const WalletApp({
     super.key,
@@ -37,9 +52,7 @@ class WalletApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
       providers: [
-        RepositoryProvider<WalletRepository>(
-          create: (_) => InMemoryWalletRepository(),
-        ),
+        RepositoryProvider<WalletRepository>(create: (_) => _buildRepository()),
         RepositoryProvider<ThemePreferences>.value(value: themePreferences),
       ],
       child: MultiBlocProvider(

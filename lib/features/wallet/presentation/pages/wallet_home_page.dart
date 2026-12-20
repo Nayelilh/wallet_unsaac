@@ -5,20 +5,19 @@ import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/state/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/state/privacy_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/edit_movement_dialog.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
-/// Pantalla principal de Wallet UNSAAC.
-///
-/// No contiene lógica de negocio: traduce estados del [MovementsBloc] a vistas
-/// y envía eventos cuando el usuario actúa. El [MovementsBloc] se crea en
-/// `app.dart`; aquí solo se crea el estado de privacidad.
+/// Pantalla principal de Wallet UNSAAC. No contiene lógica de negocio:
+/// traduce estados del [MovementsBloc] a vistas y envía eventos.
 class WalletHomePage extends StatelessWidget {
   const WalletHomePage({super.key, required this.firebaseStatus});
 
@@ -110,78 +109,12 @@ class _WalletHomeView extends StatelessWidget {
           const SizedBox(width: 8),
         ],
       ),
-      // La pantalla solo traduce estados a vistas (switch exhaustivo).
-      body: BlocBuilder<MovementsBloc, MovementsState>(
-        builder: (context, state) {
-          return switch (state) {
-            MovementsInitial _ || MovementsLoading _ => const Center(
-              child: CircularProgressIndicator(),
-            ),
-            MovementsFailure(:final message) => _ErrorView(
-              message: message,
-              onRetry: () =>
-                  context.read<MovementsBloc>().add(const MovementsStarted()),
-            ),
-            MovementsReady(:final summary) =>
-              BlocBuilder<PrivacyCubit, PrivacyState>(
-                builder: (context, privacy) => ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                  children: [
-                    BalanceCard(
-                      summary: summary,
-                      hideBalance: privacy.balanceHidden,
-                      onTogglePrivacy: () =>
-                          context.read<PrivacyCubit>().toggle(),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () =>
-                                _addDemo(context, MovementType.income),
-                            icon: const Icon(Icons.add),
-                            label: const Text('Ingreso'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () =>
-                                _addDemo(context, MovementType.expense),
-                            icon: const Icon(Icons.remove),
-                            label: const Text('Egreso'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    if (summary.isEmpty)
-                      const _EmptyView()
-                    else
-                      for (final m in summary.movements) ...[
-                        MovementTile(
-                          movement: m,
-                          hideAmount: privacy.balanceHidden,
-                          onDelete: () => context.read<MovementsBloc>().add(
-                            MovementRemoved(m.id),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                    const SizedBox(height: 12),
-                    FirebaseStatusCard(status: firebaseStatus),
-                  ],
-                ),
-              ),
-          };
-        },
-      ),
+      body: _WalletBody(firebaseStatus: firebaseStatus),
     );
   }
 
   /// Envía un alta de demostración. El id usa microsegundos para no repetirse.
-  void _addDemo(BuildContext context, MovementType type) {
+  static void _addDemo(BuildContext context, MovementType type) {
     final isIncome = type == MovementType.income;
     final movement = Movement(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -194,9 +127,20 @@ class _WalletHomeView extends StatelessWidget {
     context.read<MovementsBloc>().add(MovementAdded(movement));
   }
 
-  /// Pide confirmación y, si el usuario acepta, envía MovementsCleared.
-  /// El bloc se lee antes del `await` para no usar el contexto después de
-  /// una espera asíncrona.
+  /// Abre el formulario y envía el evento solo si hubo un cambio real.
+  static Future<void> _editMovement(
+    BuildContext context,
+    Movement movement,
+  ) async {
+    final bloc = context.read<MovementsBloc>();
+    final edited = await showDialog<Movement>(
+      context: context,
+      builder: (_) => EditMovementDialog(movement: movement),
+    );
+    if (edited == null || edited == movement) return;
+    bloc.add(MovementUpdated(edited));
+  }
+
   Future<void> _confirmClear(BuildContext context) async {
     final bloc = context.read<MovementsBloc>();
     final confirmed = await showDialog<bool>(
@@ -263,6 +207,138 @@ class _WalletHomeView extends StatelessWidget {
   }
 }
 
+/// Traduce el estado del bloc a una vista (switch exhaustivo).
+class _WalletBody extends StatelessWidget {
+  const _WalletBody({required this.firebaseStatus});
+
+  final FirebaseStatus firebaseStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<MovementsBloc, MovementsState>(
+      builder: (context, state) {
+        return switch (state) {
+          MovementsInitial _ || MovementsLoading _ => const Center(
+            child: CircularProgressIndicator(),
+          ),
+          MovementsFailure(:final message) => _ErrorView(
+            message: message,
+            onRetry: () =>
+                context.read<MovementsBloc>().add(const MovementsStarted()),
+          ),
+          MovementsReady(:final summary, :final isSaving) => _ReadyContent(
+            summary: summary,
+            isSaving: isSaving,
+            firebaseStatus: firebaseStatus,
+          ),
+        };
+      },
+    );
+  }
+}
+
+/// Contenido cuando hay un resumen que mostrar.
+class _ReadyContent extends StatelessWidget {
+  const _ReadyContent({
+    required this.summary,
+    required this.isSaving,
+    required this.firebaseStatus,
+  });
+
+  final WalletSummary summary;
+  final bool isSaving;
+  final FirebaseStatus firebaseStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<PrivacyCubit, PrivacyState>(
+      builder: (context, privacy) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          BalanceCard(
+            summary: summary,
+            hideBalance: privacy.balanceHidden,
+            onTogglePrivacy: () => context.read<PrivacyCubit>().toggle(),
+          ),
+          const SizedBox(height: 16),
+          // Reto 2: la lista sigue visible mientras se guarda.
+          if (isSaving) const _SavingIndicator(),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  // Desactivados mientras guarda: evita altas dobles.
+                  onPressed: isSaving
+                      ? null
+                      : () => _WalletHomeView._addDemo(
+                          context,
+                          MovementType.income,
+                        ),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Ingreso'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: isSaving
+                      ? null
+                      : () => _WalletHomeView._addDemo(
+                          context,
+                          MovementType.expense,
+                        ),
+                  icon: const Icon(Icons.remove),
+                  label: const Text('Egreso'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          if (summary.isEmpty)
+            const _EmptyView()
+          else
+            for (final m in summary.movements) ...[
+              MovementTile(
+                movement: m,
+                hideAmount: privacy.balanceHidden,
+                onEdit: () => _WalletHomeView._editMovement(context, m),
+                onDelete: () =>
+                    context.read<MovementsBloc>().add(MovementRemoved(m.id)),
+              ),
+              const SizedBox(height: 10),
+            ],
+          const SizedBox(height: 12),
+          FirebaseStatusCard(status: firebaseStatus),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reto 2: barra lineal y texto. `liveRegion` hace que el lector de pantalla
+/// anuncie «Guardando…» sin que el usuario tenga que buscarlo.
+class _SavingIndicator extends StatelessWidget {
+  const _SavingIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: const Padding(
+        padding: EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LinearProgressIndicator(),
+            SizedBox(height: 4),
+            Text('Guardando…'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SeedDot extends StatelessWidget {
   const _SeedDot({
     required this.color,
@@ -301,7 +377,6 @@ class _SeedDot extends StatelessWidget {
   }
 }
 
-/// Estado vacío: el historial no tiene movimientos.
 class _EmptyView extends StatelessWidget {
   const _EmptyView();
 
@@ -319,7 +394,6 @@ class _EmptyView extends StatelessWidget {
   }
 }
 
-/// Vista de error con botón Reintentar.
 class _ErrorView extends StatelessWidget {
   const _ErrorView({required this.message, required this.onRetry});
 

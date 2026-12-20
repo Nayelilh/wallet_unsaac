@@ -7,11 +7,13 @@ class MovementTile extends StatelessWidget {
     super.key,
     required this.movement,
     this.hideAmount = false,
+    this.onEdit,
     this.onDelete,
   });
 
   final Movement movement;
   final bool hideAmount;
+  final VoidCallback? onEdit;
 
   /// Si se entrega, muestra el botón de eliminar. El tile no conoce el bloc:
   /// solo avisa; la pantalla decide qué evento enviar.
@@ -63,6 +65,12 @@ class MovementTile extends StatelessWidget {
               amountText,
               style: TextStyle(color: accent, fontWeight: FontWeight.w600),
             ),
+            if (onEdit != null)
+              IconButton(
+                tooltip: 'Editar ${movement.title}',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: onEdit,
+              ),
             if (onDelete != null)
               IconButton(
                 tooltip: 'Eliminar ${movement.title}',
