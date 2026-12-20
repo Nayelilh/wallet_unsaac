@@ -36,8 +36,17 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-  Future<void> _onAdded(MovementAdded event, Emitter<MovementsState> emit) {
-    return _execute(
+  Future<void> _onAdded(
+    MovementAdded event,
+    Emitter<MovementsState> emit,
+  ) async {
+    // Reto 2: si la lista ya está visible, emite una copia con isSaving
+    // antes de esperar al repositorio. La lista no desaparece.
+    final current = state;
+    if (current is MovementsReady) {
+      emit(current.copyWith(isSaving: true));
+    }
+    await _execute(
       emit,
       addFailureMessage,
       () => _repository.addMovement(event.movement),
