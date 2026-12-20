@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
 
 /// Eventos del flujo de movimientos. Cada evento es una intención.
 /// La clase base es `sealed`: el compilador conoce todos los subtipos.
@@ -49,4 +50,15 @@ final class MovementUpdated extends MovementsEvent {
 
   @override
   List<Object?> get props => [movement];
+}
+
+/// Cambia el filtro de la lista (Reto 4). El bloc lo ignora si no hay
+/// lista visible.
+final class MovementsFilterChanged extends MovementsEvent {
+  const MovementsFilterChanged(this.filter);
+
+  final MovementFilter filter;
+
+  @override
+  List<Object?> get props => [filter];
 }
