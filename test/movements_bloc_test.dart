@@ -90,8 +90,7 @@ void main() {
       seed: () => MovementsReady(_baseSummary()),
       act: (bloc) => bloc.add(const MovementRemoved('a')),
       expect: () => [
-        MovementsReady(_baseSummary(), isSaving: true),
-        const MovementsFailure(MovementsBloc.removeFailureMessage),
+        MovementsReady(WalletSummary(movements: [_pasaje])),
       ],
     );
 

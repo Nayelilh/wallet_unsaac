@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
@@ -11,6 +12,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementRemoved>(_onRemoved);
     on<MovementUpdated>(_onUpdated);
     on<MovementsCleared>(_onCleared);
+    on<MovementsFilterChanged>(_onFilterChanged);
   }
 
   final WalletRepository _repository;
@@ -32,12 +34,27 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     };
   }
 
+  /// Filtro activo. Tras un error o una recarga vuelve a «Todos».
+  MovementFilter get _currentFilter {
+    final current = state;
+    return current is MovementsReady ? current.filter : MovementFilter.all;
+  }
+
+  /// Reto 4: solo cambia el filtro; no llama al repositorio.
+  void _onFilterChanged(
+    MovementsFilterChanged event,
+    Emitter<MovementsState> emit,
+  ) {
+    final current = state;
+    if (current is MovementsReady) {
+      emit(current.copyWith(filter: event.filter));
+    }
+  }
+
   Future<void> _onStarted(
     MovementsStarted event,
     Emitter<MovementsState> emit,
   ) {
-    // Solo muestra Loading si no hay nada visible: un reintento con la lista
-    // en pantalla no debe reemplazarla por un spinner.
     return _execute(
       emit,
       loadFailureMessage,
@@ -52,7 +69,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   ) async {
     final visible = _visibleSummary;
     if (visible != null) {
-      emit(MovementsReady(visible, isSaving: true));
+      emit(MovementsReady(visible, isSaving: true, filter: _currentFilter));
     }
     await _execute(
       emit,
@@ -91,13 +108,13 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     bool showLoading = false,
   }) async {
     if (emit.isDone) return;
-    // Se guarda antes de la operación: si falla, el Failure lo conserva.
     final visible = _visibleSummary;
+    final filter = _currentFilter;
     if (showLoading) emit(const MovementsLoading());
     try {
       final summary = await operation();
       if (emit.isDone) return;
-      emit(MovementsReady(summary));
+      emit(MovementsReady(summary, filter: filter));
     } on Exception {
       if (emit.isDone) return;
       emit(MovementsFailure(failureMessage, summary: visible));

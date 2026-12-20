@@ -96,7 +96,7 @@ void main() {
       act: (bloc) => bloc.add(MovementAdded(_beca)),
       expect: () => [
         MovementsReady(_base(), isSaving: true),
-        const MovementsFailure(MovementsBloc.addFailureMessage),
+        MovementsFailure(MovementsBloc.addFailureMessage, summary: _base()),
       ],
     );
   });

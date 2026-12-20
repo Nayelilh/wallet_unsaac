@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
 
 /// Estados exclusivos del flujo: en cada momento hay uno solo.
 sealed class MovementsState extends Equatable {
@@ -23,20 +25,35 @@ final class MovementsLoading extends MovementsState {
 /// [isSaving] (Reto 2) indica que hay un alta en curso: la lista sigue
 /// visible y se muestra «Guardando…».
 final class MovementsReady extends MovementsState {
-  const MovementsReady(this.summary, {this.isSaving = false});
+  const MovementsReady(
+    this.summary, {
+    this.isSaving = false,
+    this.filter = MovementFilter.all,
+  });
 
   final WalletSummary summary;
   final bool isSaving;
+  final MovementFilter filter;
 
-  MovementsReady copyWith({WalletSummary? summary, bool? isSaving}) {
+  /// Lista que se muestra según el filtro. El resumen (y por tanto el saldo)
+  /// sigue conteniendo todos los movimientos.
+  List<Movement> get visibleMovements =>
+      List.unmodifiable(summary.movements.where(filter.matches));
+
+  MovementsReady copyWith({
+    WalletSummary? summary,
+    bool? isSaving,
+    MovementFilter? filter,
+  }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
+      filter: filter ?? this.filter,
     );
   }
 
   @override
-  List<Object?> get props => [summary, isSaving];
+  List<Object?> get props => [summary, isSaving, filter];
 }
 
 /// La última operación falló. Guarda un mensaje, no la excepción.
