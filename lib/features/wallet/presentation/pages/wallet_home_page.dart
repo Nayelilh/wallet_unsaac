@@ -208,6 +208,7 @@ class _WalletHomeView extends StatelessWidget {
 }
 
 /// Traduce el estado del bloc a una vista (switch exhaustivo).
+/// Reto 3: el BlocListener muestra el SnackBar; el BlocBuilder dibuja.
 class _WalletBody extends StatelessWidget {
   const _WalletBody({required this.firebaseStatus});
 
@@ -215,24 +216,55 @@ class _WalletBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<MovementsBloc, MovementsState>(
-      builder: (context, state) {
-        return switch (state) {
-          MovementsInitial _ || MovementsLoading _ => const Center(
-            child: CircularProgressIndicator(),
-          ),
-          MovementsFailure(:final message) => _ErrorView(
-            message: message,
-            onRetry: () =>
-                context.read<MovementsBloc>().add(const MovementsStarted()),
-          ),
-          MovementsReady(:final summary, :final isSaving) => _ReadyContent(
-            summary: summary,
-            isSaving: isSaving,
-            firebaseStatus: firebaseStatus,
-          ),
-        };
+    return BlocListener<MovementsBloc, MovementsState>(
+      // Solo fallos nuevos con lista visible. El fallo de carga inicial ya
+      // tiene su propia vista con botón; un SnackBar ahí sería redundante.
+      listenWhen: (previous, current) =>
+          current is MovementsFailure &&
+          current.summary != null &&
+          previous != current,
+      listener: (context, state) {
+        final failure = state as MovementsFailure;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(failure.message),
+              action: SnackBarAction(
+                label: 'Reintentar',
+                onPressed: () =>
+                    context.read<MovementsBloc>().add(const MovementsStarted()),
+              ),
+            ),
+          );
       },
+      child: BlocBuilder<MovementsBloc, MovementsState>(
+        builder: (context, state) {
+          return switch (state) {
+            MovementsInitial _ || MovementsLoading _ => const Center(
+              child: CircularProgressIndicator(),
+            ),
+            MovementsFailure(:final message, :final summary) =>
+              summary == null
+                  ? _ErrorView(
+                      message: message,
+                      onRetry: () => context.read<MovementsBloc>().add(
+                        const MovementsStarted(),
+                      ),
+                    )
+                  : _ReadyContent(
+                      summary: summary,
+                      isSaving: false,
+                      firebaseStatus: firebaseStatus,
+                    ),
+            MovementsReady(:final summary, :final isSaving) => _ReadyContent(
+              summary: summary,
+              isSaving: isSaving,
+              firebaseStatus: firebaseStatus,
+            ),
+          };
+        },
+      ),
     );
   }
 }

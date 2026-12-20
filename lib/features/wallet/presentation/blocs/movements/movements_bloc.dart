@@ -4,35 +4,45 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
-/// Recibe el contrato [WalletRepository], no la implementación concreta.
-/// El estado inicial es [MovementsInitial]: la carga la inicia el evento
-/// [MovementsStarted].
 class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   MovementsBloc({required this._repository}) : super(const MovementsInitial()) {
     on<MovementsStarted>(_onStarted);
     on<MovementAdded>(_onAdded);
     on<MovementRemoved>(_onRemoved);
+    on<MovementUpdated>(_onUpdated);
     on<MovementsCleared>(_onCleared);
   }
 
   final WalletRepository _repository;
 
-  /// Mensajes estables: la prueba y la pantalla usan los mismos textos.
   static const loadFailureMessage = 'No se pudieron cargar los movimientos.';
   static const addFailureMessage = 'No se pudo registrar el movimiento.';
   static const removeFailureMessage = 'No se pudo eliminar el movimiento.';
+  static const updateFailureMessage = 'No se pudo editar el movimiento.';
   static const clearFailureMessage = 'No se pudo vaciar el historial.';
+
+  /// Último resumen que el usuario está viendo (de Ready o de Failure).
+  /// Es null si todavía no hay nada visible.
+  WalletSummary? get _visibleSummary {
+    final current = state;
+    return switch (current) {
+      MovementsReady(:final summary) => summary,
+      MovementsFailure(:final summary) => summary,
+      _ => null,
+    };
+  }
 
   Future<void> _onStarted(
     MovementsStarted event,
     Emitter<MovementsState> emit,
   ) {
-    // Solo la carga inicial emite Loading.
+    // Solo muestra Loading si no hay nada visible: un reintento con la lista
+    // en pantalla no debe reemplazarla por un spinner.
     return _execute(
       emit,
       loadFailureMessage,
       _repository.loadSummary,
-      showLoading: true,
+      showLoading: _visibleSummary == null,
     );
   }
 
@@ -40,11 +50,9 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     MovementAdded event,
     Emitter<MovementsState> emit,
   ) async {
-    // Reto 2: si la lista ya está visible, emite una copia con isSaving
-    // antes de esperar al repositorio. La lista no desaparece.
-    final current = state;
-    if (current is MovementsReady) {
-      emit(current.copyWith(isSaving: true));
+    final visible = _visibleSummary;
+    if (visible != null) {
+      emit(MovementsReady(visible, isSaving: true));
     }
     await _execute(
       emit,
@@ -61,6 +69,14 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
+  Future<void> _onUpdated(MovementUpdated event, Emitter<MovementsState> emit) {
+    return _execute(
+      emit,
+      updateFailureMessage,
+      () => _repository.updateMovement(event.movement),
+    );
+  }
+
   Future<void> _onCleared(
     MovementsCleared event,
     Emitter<MovementsState> emit,
@@ -68,9 +84,6 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     return _execute(emit, clearFailureMessage, _repository.clearMovements);
   }
 
-  /// Patrón común: ejecuta la operación y emite Ready o Failure.
-  /// `emit.isDone` se revisa antes y después del await: si el bloc se cerró
-  /// mientras esperaba, emitir lanzaría un StateError.
   Future<void> _execute(
     Emitter<MovementsState> emit,
     String failureMessage,
@@ -78,6 +91,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     bool showLoading = false,
   }) async {
     if (emit.isDone) return;
+    // Se guarda antes de la operación: si falla, el Failure lo conserva.
+    final visible = _visibleSummary;
     if (showLoading) emit(const MovementsLoading());
     try {
       final summary = await operation();
@@ -85,7 +100,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       emit(MovementsReady(summary));
     } on Exception {
       if (emit.isDone) return;
-      emit(MovementsFailure(failureMessage));
+      emit(MovementsFailure(failureMessage, summary: visible));
     }
   }
 }

@@ -40,11 +40,15 @@ final class MovementsReady extends MovementsState {
 }
 
 /// La última operación falló. Guarda un mensaje, no la excepción.
+/// [summary] (Reto 3) es el último resumen visible: si existe, la pantalla
+/// conserva la lista y avisa con un SnackBar; si es null (falló la carga
+/// inicial), muestra la vista de error completa.
 final class MovementsFailure extends MovementsState {
-  const MovementsFailure(this.message);
+  const MovementsFailure(this.message, {this.summary});
 
   final String message;
+  final WalletSummary? summary;
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, summary];
 }
