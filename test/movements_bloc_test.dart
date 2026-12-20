@@ -136,7 +136,13 @@ void main() {
       build: () => MovementsBloc(repository: _FailingRepository()),
       seed: () => MovementsReady(_baseSummary()),
       act: (bloc) => bloc.add(MovementAdded(_beca)),
-      expect: () => [const MovementsFailure(MovementsBloc.addFailureMessage)],
+      expect: () => [
+        MovementsReady(_baseSummary(), isSaving: true),
+        MovementsFailure(
+          MovementsBloc.addFailureMessage,
+          summary: _baseSummary(),
+        ),
+      ],
     );
 
     blocTest<MovementsBloc, MovementsState>(
@@ -145,7 +151,10 @@ void main() {
       seed: () => MovementsReady(_baseSummary()),
       act: (bloc) => bloc.add(const MovementRemoved('a')),
       expect: () => [
-        const MovementsFailure(MovementsBloc.removeFailureMessage),
+        MovementsFailure(
+          MovementsBloc.removeFailureMessage,
+          summary: _baseSummary(),
+        ),
       ],
     );
   });
