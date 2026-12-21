@@ -120,9 +120,7 @@ class AppRouter {
   bool _isRememberable(String from) {
     final uri = Uri.tryParse(from);
     if (uri == null || uri.hasScheme || uri.hasAuthority) return false;
-    return uri.path == AppRoutes.home ||
-        uri.path == AppRoutes.profile ||
-        uri.path.startsWith('/movement/');
+    return uri.path.startsWith('/movement/');
   }
 
   void dispose() {

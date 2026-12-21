@@ -6,8 +6,9 @@ import 'package:wallet_unsaac/features/auth/presentation/pages/login_page.dart';
 import 'fake_auth_repository.dart';
 
 void main() {
-  testWidgets('muestra validación local si los campos están vacíos',
-      (tester) async {
+  testWidgets('muestra validación local si los campos están vacíos', (
+    tester,
+  ) async {
     final repo = FakeAuthRepository();
     await tester.pumpWidget(
       BlocProvider(

@@ -29,3 +29,7 @@ class AuthRegisterRequested extends AuthEvent {
 class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
+
+class AuthSessionExpired extends AuthEvent {
+  const AuthSessionExpired();
+}
