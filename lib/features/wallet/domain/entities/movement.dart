@@ -49,6 +49,7 @@ class Movement extends Equatable {
     DateTime? updatedAt,
     String? createdBy,
     DateTime? deletedAt,
+    bool clearDeletedAt = false,
   }) {
     return Movement(
       id: id,
@@ -60,7 +61,7 @@ class Movement extends Equatable {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       createdBy: createdBy ?? this.createdBy,
-      deletedAt: deletedAt ?? this.deletedAt,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
     );
   }
 

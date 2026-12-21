@@ -72,3 +72,23 @@ final class MovementsSearchChanged extends MovementsEvent {
   @override
   List<Object?> get props => [query];
 }
+
+/// Mueve un movimiento a la papelera (borrado lógico).
+final class MovementTrashed extends MovementsEvent {
+  const MovementTrashed(this.movementId);
+
+  final String movementId;
+
+  @override
+  List<Object?> get props => [movementId];
+}
+
+/// Restaura un movimiento de la papelera conservando su id.
+final class MovementRestored extends MovementsEvent {
+  const MovementRestored(this.movementId);
+
+  final String movementId;
+
+  @override
+  List<Object?> get props => [movementId];
+}

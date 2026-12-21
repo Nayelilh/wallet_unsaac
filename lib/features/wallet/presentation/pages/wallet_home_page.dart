@@ -105,9 +105,11 @@ class _WalletHomeView extends StatelessWidget {
             tooltip: 'Más opciones',
             onSelected: (value) {
               if (value == 'clear') _confirmClear(context);
+              if (value == 'trash') context.pushNamed(AppRouteNames.trash);
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'clear', child: Text('Vaciar historial')),
+              PopupMenuItem(value: 'trash', child: Text('Papelera')),
             ],
           ),
           const SizedBox(width: 8),

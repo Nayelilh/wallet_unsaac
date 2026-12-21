@@ -9,6 +9,7 @@ import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dar
 import 'package:wallet_unsaac/features/auth/presentation/pages/splash_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/movement_detail_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/pages/trash_page.dart';
 
 import 'app_routes.dart';
 import 'go_router_refresh_stream.dart';
@@ -49,6 +50,11 @@ class AppRouter {
           name: AppRouteNames.movementDetail,
           builder: (context, state) =>
               MovementDetailPage(movementId: state.pathParameters['id'] ?? ''),
+        ),
+        GoRoute(
+          path: AppRoutes.trash,
+          name: AppRouteNames.trash,
+          builder: (context, state) => const TrashPage(),
         ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) =>

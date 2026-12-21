@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
@@ -14,6 +15,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementsCleared>(_onCleared);
     on<MovementsFilterChanged>(_onFilterChanged);
     on<MovementsSearchChanged>(_onSearchChanged);
+    on<MovementTrashed>(_onTrashed);
+    on<MovementRestored>(_onRestored);
   }
 
   final WalletRepository _repository;
@@ -23,6 +26,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   static const removeFailureMessage = 'No se pudo eliminar el movimiento.';
   static const updateFailureMessage = 'No se pudo editar el movimiento.';
   static const clearFailureMessage = 'No se pudo vaciar el historial.';
+  static const trashFailureMessage = 'No se pudo mover a la papelera.';
+  static const restoreFailureMessage = 'No se pudo restaurar el movimiento.';
 
   /// Último resumen que el usuario está viendo (de Ready o de Failure).
   /// Es null si todavía no hay nada visible.
@@ -114,10 +119,43 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     MovementsCleared event,
     Emitter<MovementsState> emit,
   ) {
-    return _execute(
+    return _execute(emit, clearFailureMessage, _repository.clearMovements);
+  }
+
+  Movement? _find(String id) {
+    final summary = _visibleSummary;
+    if (summary == null) return null;
+    for (final movement in summary.movements) {
+      if (movement.id == id) return movement;
+    }
+    return null;
+  }
+
+  Future<void> _onTrashed(
+    MovementTrashed event,
+    Emitter<MovementsState> emit,
+  ) async {
+    final movement = _find(event.movementId);
+    if (movement == null) return;
+    await _execute(
       emit,
-      clearFailureMessage,
-      _repository.clearMovements,
+      trashFailureMessage,
+      () => _repository.updateMovement(
+        movement.copyWith(deletedAt: DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> _onRestored(
+    MovementRestored event,
+    Emitter<MovementsState> emit,
+  ) async {
+    final movement = _find(event.movementId);
+    if (movement == null) return;
+    await _execute(
+      emit,
+      restoreFailureMessage,
+      () => _repository.updateMovement(movement.copyWith(clearDeletedAt: true)),
     );
   }
 
