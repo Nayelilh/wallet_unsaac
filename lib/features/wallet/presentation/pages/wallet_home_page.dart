@@ -412,7 +412,7 @@ class _MovementList extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             ListView.builder(
-              key: const Key('movements_list'),
+              key: const Key('movement_list'),
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: visible.length,
