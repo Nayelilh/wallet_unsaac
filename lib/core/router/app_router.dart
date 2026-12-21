@@ -83,8 +83,8 @@ class AppRouter {
   final GoRouterRefreshStream _refresh;
   late final GoRouter router;
 
-  /// Guardián: traduce el estado de sesión en una ruta efectiva.
-  /// Recuerda el destino pendiente en el parámetro `from`.
+  /// Guardián: traduce el estado de sesión en una ruta efectiva y recuerda
+  /// enlaces profundos a movimientos en `from`.
   String? _redirect(BuildContext context, GoRouterState state) {
     final location = state.matchedLocation;
     final isPublic =
@@ -100,13 +100,11 @@ class AppRouter {
     };
   }
 
-  /// Destino tras autenticarse: el `from` pendiente si es seguro, o /home.
   String _destination(GoRouterState state) {
     final from = state.uri.queryParameters['from'];
     return (from != null && _isRememberable(from)) ? from : AppRoutes.home;
   }
 
-  /// Ruta de destino con el `from` pendiente (si lo hay) como parámetro.
   String _redirectTo(String target, GoRouterState state) {
     final carried = state.uri.queryParameters['from'];
     final candidate = carried ?? state.uri.toString();
@@ -114,9 +112,6 @@ class AppRouter {
     return Uri(path: target, queryParameters: {'from': candidate}).toString();
   }
 
-  /// Solo se recuerdan rutas internas conocidas. Rechaza URLs externas
-  /// (`https://...`, `//host`) para evitar redirecciones abiertas, y rutas
-  /// públicas para evitar bucles.
   bool _isRememberable(String from) {
     final uri = Uri.tryParse(from);
     if (uri == null || uri.hasScheme || uri.hasAuthority) return false;
