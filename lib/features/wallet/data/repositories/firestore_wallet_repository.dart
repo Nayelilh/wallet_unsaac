@@ -76,9 +76,13 @@ class FirestoreWalletRepository implements WalletRepository {
   @override
   Future<WalletSummary> updateMovement(Movement movement) async {
     final uid = await _uid();
-    await _transactions(
-      uid,
-    ).doc(movement.id).set(MovementFirestoreMapper.toMap(movement));
+    final data = MovementFirestoreMapper.toMap(movement);
+    await _transactions(uid).doc(movement.id).set({
+      ...data,
+      'deletedAt': movement.deletedAt == null
+          ? null
+          : Timestamp.fromDate(movement.deletedAt!),
+    }, SetOptions(merge: true));
     return loadSummary();
   }
 

@@ -7,11 +7,9 @@ class WalletSummary extends Equatable {
   /// Todos los movimientos, incluidos los de la papelera.
   final List<Movement> movements;
 
-  List<Movement> get active =>
-      movements.where((m) => !m.isDeleted).toList(growable: false);
+  List<Movement> get active => movements.where((m) => !m.isDeleted).toList(growable: false);
 
-  List<Movement> get trashed =>
-      movements.where((m) => m.isDeleted).toList(growable: false);
+  List<Movement> get trashed => movements.where((m) => m.isDeleted).toList(growable: false);
 
   double get income => active
       .where((m) => m.isIncome)
