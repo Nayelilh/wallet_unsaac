@@ -91,7 +91,9 @@ void main() {
           ],
         ),
       )..add(const MovementsStarted());
-      addTearDown(bloc.close);
+      addTearDown(() {
+        bloc.close();
+      });
 
       await tester.pumpWidget(
         BlocProvider<MovementsBloc>.value(

@@ -65,7 +65,9 @@ Future<void> _pumpHome(WidgetTester tester) async {
 
   final bloc = MovementsBloc(repository: _repo())
     ..add(const MovementsStarted());
-  addTearDown(bloc.close);
+  addTearDown(() {
+    bloc.close();
+  });
 
   await tester.pumpWidget(
     MultiBlocProvider(

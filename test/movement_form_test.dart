@@ -33,7 +33,9 @@ Future<void> _pumpEmptyWallet(WidgetTester tester) async {
       movements: const <Movement>[],
     ),
   )..add(const MovementsStarted());
-  addTearDown(bloc.close);
+  addTearDown(() {
+    bloc.close();
+  });
 
   await tester.pumpWidget(
     MultiBlocProvider(

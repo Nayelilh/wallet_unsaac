@@ -47,8 +47,9 @@ class _FlakyRepository implements WalletRepository {
   int failuresLeft;
 
   @override
-  Stream<WalletSummary> watchSummary() =>
-      Stream<WalletSummary>.value(const WalletSummary(movements: <Movement>[]));
+  Stream<WalletSummary> watchSummary() async* {
+    yield await _guard(_inner.loadSummary);
+  }
 
   Future<T> _guard<T>(Future<T> Function() operation) async {
     if (failuresLeft > 0) {
