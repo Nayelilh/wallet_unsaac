@@ -73,16 +73,28 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     }
   }
 
+  bool _watching = false;
+
   Future<void> _onStarted(
     MovementsStarted event,
     Emitter<MovementsState> emit,
-  ) {
-    return _execute(
-      emit,
-      loadFailureMessage,
-      _repository.loadSummary,
-      showLoading: _visibleSummary == null,
+  ) async {
+    if (emit.isDone) return;
+    if (_watching) {
+      // Reintentar con el stream ya activo: recarga puntual.
+      await _execute(emit, loadFailureMessage, _repository.loadSummary);
+      return;
+    }
+    _watching = true;
+    if (_visibleSummary == null) emit(const MovementsLoading());
+    await emit.forEach<WalletSummary>(
+      _repository.watchSummary(),
+      onData: (summary) =>
+          MovementsReady(summary, filter: _currentFilter, query: _currentQuery),
+      onError: (error, stackTrace) =>
+          MovementsFailure(loadFailureMessage, summary: _visibleSummary),
     );
+    _watching = false;
   }
 
   Future<void> _onAdded(
