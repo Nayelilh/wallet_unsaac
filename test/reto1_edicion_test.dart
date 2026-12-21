@@ -28,11 +28,15 @@ final _pasaje = Movement(
 WalletSummary _base() => WalletSummary(movements: [_sueldo, _pasaje]);
 
 WalletRepository _repo() => InMemoryWalletRepository(
-      latency: Duration.zero,
-      movements: [_sueldo, _pasaje],
-    );
+  latency: Duration.zero,
+  movements: [_sueldo, _pasaje],
+);
 
 class _FailingRepository implements WalletRepository {
+  @override
+  Stream<WalletSummary> watchSummary() =>
+      Stream<WalletSummary>.value(const WalletSummary(movements: <Movement>[]));
+
   @override
   Future<WalletSummary> loadSummary() async => throw Exception('fallo');
 
@@ -68,7 +72,9 @@ void main() {
       seed: () => MovementsReady(_base()),
       act: (bloc) => bloc.add(MovementUpdated(_sueldo.copyWith(amount: 200))),
       expect: () => [
-        MovementsReady(WalletSummary(movements: [_sueldo.copyWith(amount: 200), _pasaje])),
+        MovementsReady(
+          WalletSummary(movements: [_sueldo.copyWith(amount: 200), _pasaje]),
+        ),
       ],
       verify: (bloc) {
         final summary = (bloc.state as MovementsReady).summary;

@@ -42,6 +42,8 @@ WalletRepository _repo() => InMemoryWalletRepository(
 
 class _FailingRepository implements WalletRepository {
   @override
+  Stream<WalletSummary> watchSummary() => const Stream.empty();
+  @override
   Future<WalletSummary> loadSummary() async => throw Exception('fallo');
   @override
   Future<WalletSummary> addMovement(Movement movement) async =>

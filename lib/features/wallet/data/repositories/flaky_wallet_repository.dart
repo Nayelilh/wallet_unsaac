@@ -2,9 +2,6 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
-/// Repositorio de demostración: agrega latencia y falla a propósito las
-/// primeras N lecturas o escrituras. Sirve para capturar «Guardando…» y los
-/// errores sin red. No se usa en producción.
 class FlakyWalletRepository implements WalletRepository {
   FlakyWalletRepository(
     this._inner, {
@@ -35,16 +32,19 @@ class FlakyWalletRepository implements WalletRepository {
   Future<WalletSummary> loadSummary() => _run(false, _inner.loadSummary);
 
   @override
+  Stream<WalletSummary> watchSummary() => _inner.watchSummary();
+
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) =>
+      _run(true, () => _inner.updateMovement(movement));
+
+  @override
   Future<WalletSummary> addMovement(Movement movement) =>
       _run(true, () => _inner.addMovement(movement));
 
   @override
   Future<WalletSummary> removeMovement(String movementId) =>
       _run(true, () => _inner.removeMovement(movementId));
-
-  @override
-  Future<WalletSummary> updateMovement(Movement movement) =>
-      _run(true, () => _inner.updateMovement(movement));
 
   @override
   Future<WalletSummary> clearMovements() => _run(true, _inner.clearMovements);

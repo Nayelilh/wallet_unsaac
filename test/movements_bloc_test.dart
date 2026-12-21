@@ -48,6 +48,10 @@ class _FailingRepository implements WalletRepository {
   Future<WalletSummary> loadSummary() async => throw Exception('fallo');
 
   @override
+  Stream<WalletSummary> watchSummary() =>
+      Stream<WalletSummary>.error(Exception('fallo'));
+
+  @override
   Future<WalletSummary> addMovement(Movement movement) async =>
       throw Exception('fallo');
 

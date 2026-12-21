@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -14,6 +16,8 @@ class InMemoryWalletRepository implements WalletRepository {
 
   final Duration latency;
   final List<Movement> _movements;
+  final StreamController<WalletSummary> _changes =
+      StreamController<WalletSummary>.broadcast();
 
   @override
   Future<WalletSummary> loadSummary() async {
@@ -22,17 +26,27 @@ class InMemoryWalletRepository implements WalletRepository {
   }
 
   @override
+  Stream<WalletSummary> watchSummary() async* {
+    yield _snapshot();
+    yield* _changes.stream;
+  }
+
+  @override
   Future<WalletSummary> addMovement(Movement movement) async {
     await _simulateNetwork();
     _movements.insert(0, movement);
-    return _snapshot();
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
   }
 
   @override
   Future<WalletSummary> removeMovement(String movementId) async {
     await _simulateNetwork();
     _movements.removeWhere((movement) => movement.id == movementId);
-    return _snapshot();
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
   }
 
   @override
@@ -42,14 +56,22 @@ class InMemoryWalletRepository implements WalletRepository {
     if (index != -1) {
       _movements[index] = movement; // misma posición, sin duplicar
     }
-    return _snapshot();
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
   }
 
   @override
   Future<WalletSummary> clearMovements() async {
     await _simulateNetwork();
     _movements.clear();
-    return _snapshot();
+    final summary = _snapshot();
+    _changes.add(summary);
+    return summary;
+  }
+
+  Future<void> dispose() async {
+    await _changes.close();
   }
 
   /// Vista inmutable: la interfaz no puede alterar la lista interna.
