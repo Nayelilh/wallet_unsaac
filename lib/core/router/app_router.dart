@@ -18,9 +18,11 @@ import 'shell_scaffold.dart';
 /// Tabla de rutas y guardián de sesión. Se crea UNA vez (en un State) y se
 /// libera con [dispose].
 class AppRouter {
-  AppRouter({required AuthBloc authBloc, required FirebaseStatus firebaseStatus})
-      : _authBloc = authBloc,
-        _refresh = GoRouterRefreshStream(authBloc.stream) {
+  AppRouter({
+    required AuthBloc authBloc,
+    required FirebaseStatus firebaseStatus,
+  }) : _authBloc = authBloc,
+       _refresh = GoRouterRefreshStream(authBloc.stream) {
     router = GoRouter(
       initialLocation: AppRoutes.splash,
       refreshListenable: _refresh,
@@ -45,9 +47,8 @@ class AppRouter {
         GoRoute(
           path: AppRoutes.movementDetail,
           name: AppRouteNames.movementDetail,
-          builder: (context, state) => MovementDetailPage(
-            movementId: state.pathParameters['id'] ?? '',
-          ),
+          builder: (context, state) =>
+              MovementDetailPage(movementId: state.pathParameters['id'] ?? ''),
         ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) =>
@@ -83,7 +84,7 @@ class AppRouter {
   late final GoRouter router;
 
   /// Guardián: traduce el estado de sesión en una ruta efectiva.
-  /// Solo decide la ruta; no muestra mensajes ni loaders.
+  /// Recuerda el destino pendiente en el parámetro `from`.
   String? _redirect(BuildContext context, GoRouterState state) {
     final location = state.matchedLocation;
     final isPublic =
@@ -91,15 +92,36 @@ class AppRouter {
     final isSplash = location == AppRoutes.splash;
 
     return switch (_authBloc.state) {
-      AuthInitial() => isSplash ? null : AppRoutes.splash,
+      AuthInitial() => isSplash ? null : _redirectTo(AppRoutes.splash, state),
       AuthLoading() => null,
-      Authenticated() => (isPublic || isSplash) ? AppRoutes.home : null,
-      Unauthenticated() || AuthError() => isPublic ? null : AppRoutes.login,
+      Authenticated() => (isPublic || isSplash) ? _destination(state) : null,
+      Unauthenticated() ||
+      AuthError() => isPublic ? null : _redirectTo(AppRoutes.login, state),
     };
   }
 
-  void dispose() {
-    router.dispose();
-    _refresh.dispose();
+  /// Destino tras autenticarse: el `from` pendiente si es seguro, o /home.
+  String _destination(GoRouterState state) {
+    final from = state.uri.queryParameters['from'];
+    return (from != null && _isRememberable(from)) ? from : AppRoutes.home;
+  }
+
+  /// Ruta de destino con el `from` pendiente (si lo hay) como parámetro.
+  String _redirectTo(String target, GoRouterState state) {
+    final carried = state.uri.queryParameters['from'];
+    final candidate = carried ?? state.uri.toString();
+    if (!_isRememberable(candidate)) return target;
+    return Uri(path: target, queryParameters: {'from': candidate}).toString();
+  }
+
+  /// Solo se recuerdan rutas internas conocidas. Rechaza URLs externas
+  /// (`https://...`, `//host`) para evitar redirecciones abiertas, y rutas
+  /// públicas para evitar bucles.
+  bool _isRememberable(String from) {
+    final uri = Uri.tryParse(from);
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return false;
+    return uri.path == AppRoutes.home ||
+        uri.path == AppRoutes.profile ||
+        uri.path.startsWith('/movement/');
   }
 }
