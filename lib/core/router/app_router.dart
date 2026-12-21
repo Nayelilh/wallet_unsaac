@@ -124,4 +124,9 @@ class AppRouter {
         uri.path == AppRoutes.profile ||
         uri.path.startsWith('/movement/');
   }
+
+  void dispose() {
+    router.dispose();
+    _refresh.dispose();
+  }
 }
