@@ -36,6 +36,79 @@ class WalletHomePage extends StatelessWidget {
 }
 
 class _WalletHomeView extends StatelessWidget {
+  // Método auxiliar dentro de _WalletHomeView:
+  void _openTrashSheet(BuildContext context) {
+    final bloc = context.read<MovementsBloc>();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => BlocProvider.value(
+        value: bloc,
+        child: BlocBuilder<MovementsBloc, MovementsState>(
+          builder: (sheetCtx, state) {
+            final trashed = switch (state) {
+              MovementsReady(:final summary) =>
+                summary.movements.where((m) => m.deletedAt != null).toList(),
+              _ => const <Movement>[],
+            };
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Papelera',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (trashed.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: Text('No hay movimientos en la papelera.'),
+                        ),
+                      )
+                    else
+                      Flexible(
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: trashed.length,
+                          itemBuilder: (_, i) {
+                            final m = trashed[i];
+                            return ListTile(
+                              key: ValueKey('trash_${m.id}'),
+                              title: Text(m.title),
+                              subtitle: Text(m.category),
+                              trailing: TextButton(
+                                onPressed: () {
+                                  bloc.add(
+                                    MovementUpdated(
+                                      m.copyWith(deletedAt: null),
+                                    ),
+                                  );
+                                  Navigator.pop(sheetCtx);
+                                },
+                                child: const Text('Restaurar'),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   const _WalletHomeView({required this.firebaseStatus});
 
   final FirebaseStatus firebaseStatus;
@@ -103,10 +176,25 @@ class _WalletHomeView extends StatelessWidget {
           PopupMenuButton<String>(
             tooltip: 'Más opciones',
             onSelected: (value) {
-              if (value == 'clear') _confirmClear(context);
+              switch (value) {
+                case 'clear':
+                  _confirmClear(context);
+                  break;
+                case 'seed':
+                  _showSeedPicker(context);
+                  break;
+                case 'trash':
+                  _openTrashSheet(context);
+                  break;
+              }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'clear', child: Text('Vaciar historial')),
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'clear',
+                child: Text('Vaciar historial'),
+              ),
+              const PopupMenuItem(value: 'seed', child: Text('Color de tema')),
+              const PopupMenuItem(value: 'trash', child: Text('Papelera')),
             ],
           ),
           const SizedBox(width: 8),
