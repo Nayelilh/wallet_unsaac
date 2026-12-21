@@ -40,7 +40,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     final current = state;
     return current is MovementsReady ? current.filter : MovementFilter.all;
   }
-    /// Texto de búsqueda activo (Reto 2). Se conserva al agregar, editar o eliminar.
+
+  /// Texto de búsqueda activo (Reto 2). Se conserva al agregar, editar o eliminar.
   String get _currentQuery {
     final current = state;
     return current is MovementsReady ? current.query : '';
@@ -79,7 +80,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-    Future<void> _onAdded(
+  Future<void> _onAdded(
     MovementAdded event,
     Emitter<MovementsState> emit,
   ) async {
@@ -109,22 +110,58 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-  Future<void> _onUpdated(MovementUpdated event, Emitter<MovementsState> emit) {
-    return _execute(
-      emit,
-      updateFailureMessage,
-      () => _repository.updateMovement(event.movement),
-    );
-  }
-
   Future<void> _onCleared(
     MovementsCleared event,
     Emitter<MovementsState> emit,
   ) {
-    return _execute(emit, clearFailureMessage, _repository.clearMovements);
+    return _execute(
+      emit,
+      clearFailureMessage,
+      _repository.clearMovements,
+    );
   }
 
-    Future<void> _execute(
+  /// Reto 1: actualización optimista con reversión. La lista cambia de
+  /// inmediato; si el repositorio falla, se vuelve al resumen anterior.
+  Future<void> _onUpdated(
+    MovementUpdated event,
+    Emitter<MovementsState> emit,
+  ) async {
+    final before = _visibleSummary;
+    final exists =
+        before?.movements.any((m) => m.id == event.movement.id) ?? false;
+    if (before == null || !exists) {
+      // Nada que mostrar de inmediato: se comporta como siempre.
+      return _execute(
+        emit,
+        updateFailureMessage,
+        () => _repository.updateMovement(event.movement),
+      );
+    }
+
+    final filter = _currentFilter;
+    final query = _currentQuery;
+    final optimistic = WalletSummary(
+      movements: [
+        for (final m in before.movements)
+          m.id == event.movement.id ? event.movement : m,
+      ],
+    );
+    emit(
+      MovementsReady(optimistic, isSaving: true, filter: filter, query: query),
+    );
+    try {
+      final confirmed = await _repository.updateMovement(event.movement);
+      if (emit.isDone) return;
+      emit(MovementsReady(confirmed, filter: filter, query: query));
+    } on Exception {
+      if (emit.isDone) return;
+      // Rollback: el Failure lleva el resumen anterior.
+      emit(MovementsFailure(updateFailureMessage, summary: before));
+    }
+  }
+
+  Future<void> _execute(
     Emitter<MovementsState> emit,
     String failureMessage,
     Future<WalletSummary> Function() operation, {

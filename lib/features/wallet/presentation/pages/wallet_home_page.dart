@@ -344,7 +344,6 @@ class _ReadyContent extends StatelessWidget {
 class _FilterBar extends StatelessWidget {
   const _FilterBar();
 
-
   @override
   Widget build(BuildContext context) {
     return BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
@@ -452,8 +451,9 @@ class _MovementList extends StatelessWidget {
         final (summary, filter, query) = data;
         if (summary.isEmpty) return const _EmptyView();
         final visible = summary.movements
-            .where((m) =>
-                filter.matches(m) && MovementSearch(m).matchesQuery(query))
+            .where(
+              (m) => filter.matches(m) && MovementSearch(m).matchesQuery(query),
+            )
             .toList();
         if (visible.isEmpty) {
           return const Padding(
@@ -500,7 +500,6 @@ class _MovementList extends StatelessWidget {
   }
 }
 
-
 /// Barra lineal y texto con liveRegion para accesibilidad.
 class _SavingIndicator extends StatelessWidget {
   const _SavingIndicator();
@@ -516,7 +515,7 @@ class _SavingIndicator extends StatelessWidget {
           children: [
             LinearProgressIndicator(),
             SizedBox(height: 4),
-            Text('Guardando…'),
+            Text('SINCRONIZANDO...'),
           ],
         ),
       ),

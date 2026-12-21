@@ -71,11 +71,15 @@ void main() {
       build: () => MovementsBloc(repository: _repo()),
       seed: () => MovementsReady(_base()),
       act: (bloc) => bloc.add(MovementUpdated(_sueldo.copyWith(amount: 200))),
-      expect: () => [
-        MovementsReady(
-          WalletSummary(movements: [_sueldo.copyWith(amount: 200), _pasaje]),
-        ),
-      ],
+      expect: () {
+        final updated = WalletSummary(
+          movements: [_sueldo.copyWith(amount: 200), _pasaje],
+        );
+        return [
+          MovementsReady(updated, isSaving: true),
+          MovementsReady(updated),
+        ];
+      },
       verify: (bloc) {
         final summary = (bloc.state as MovementsReady).summary;
         expect(summary.movements.map((m) => m.id), ['a', 'b']);
@@ -108,8 +112,23 @@ void main() {
       seed: () => MovementsReady(_base()),
       act: (bloc) => bloc.add(MovementUpdated(_sueldo.copyWith(amount: 200))),
       expect: () => [
+        MovementsReady(
+          WalletSummary(movements: [_sueldo.copyWith(amount: 200), _pasaje]),
+          isSaving: true,
+        ),
         MovementsFailure(MovementsBloc.updateFailureMessage, summary: _base()),
       ],
+    );
+    blocTest<MovementsBloc, MovementsState>(
+      'rollback: tras el fallo la lista vuelve al resumen anterior',
+      build: () => MovementsBloc(repository: _FailingRepository()),
+      seed: () => MovementsReady(_base()),
+      act: (bloc) => bloc.add(MovementUpdated(_sueldo.copyWith(amount: 200))),
+      verify: (bloc) {
+        final failure = bloc.state as MovementsFailure;
+        expect(failure.summary, _base());
+        expect(failure.summary!.balance, 80); // el 200 optimista se descartó
+      },
     );
   });
 }
