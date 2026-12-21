@@ -172,3 +172,56 @@ revisaste y ejecutaste tú. Termina diciendo que puedes explicar cada archivo.>
 - Bloc Library. (2026). *Bloc library documentation*. https://bloclibrary.dev/
 - Collantes Valer, Y. (2026). *Guía de aplicación — Sesión 2: Primer flujo BLoC y pruebas unitarias* [Material de curso]. UNSAAC.
 - Google. (2026). *Testing Flutter apps*. https://docs.flutter.dev/testing/overview
+
+---
+
+# Sesión 4: navegación protegida con GoRouter (D2)
+
+La navegación imperativa (`Navigator` + `AuthGate`) se reemplazó por una tabla
+de rutas declarativa con **go_router**. `AuthBloc` sigue siendo la fuente de
+verdad; el enrutador solo consume su estado.
+
+## Tabla de rutas
+
+| Ruta | Nombre | Pantalla | Acceso |
+|---|---|---|---|
+| `/splash` | `splash` | SplashPage | Transitoria |
+| `/login` | `login` | LoginPage | Pública |
+| `/register` | `register` | RegisterPage | Pública |
+| `/home` | `home` | WalletHomePage (rama 0 del shell) | Privada |
+| `/profile` | `profile` | ProfilePage (rama 1 del shell) | Privada |
+| `/movement/:id` | `movementDetail` | MovementDetailPage | Privada |
+| cualquier otra | — | RouteErrorPage (`errorBuilder`) | — |
+
+## Matriz de accesos
+
+| Estado | `/login` | `/register` | `/home` | `/profile` | `/movement/tx-001` | Ruta inválida |
+|---|---|---|---|---|---|---|
+| Sin sesión | Permitido | Permitido | Redirige a login | Redirige a login | Redirige a login | Redirige a login |
+| Con sesión | Redirige a home | Redirige a home | Permitido | Permitido | Permitido | Error |
+
+El guardián (`redirect`) traduce el estado: `AuthInitial` → `/splash`;
+`AuthLoading` → conserva la ruta (no desmonta formularios);
+`Authenticated` → `/home` si está en login, registro o splash;
+`Unauthenticated`/`AuthError` → `/login` si la ruta es privada.
+
+## refreshListenable
+
+`redirect` solo se evalúa al navegar. `GoRouterRefreshStream` convierte el
+`Stream` de `AuthBloc` en un `Listenable` y notifica en cada emisión, de modo
+que el guardián se reevalúa cuando la sesión cambia (login, logout, sesión
+restaurada). Cancela la suscripción en `dispose`.
+
+## go, push y pop
+
+- `go` reemplaza la ubicación (secciones).
+- `push` apila una pantalla (registro, detalle).
+- `pop` vuelve atrás.
+
+## Pruebas de navegación (`test/navigation_test.dart`)
+
+1. Sin sesión, `/home` redirige a `/login`.
+2. Con sesión, `/login` redirige a `/home`.
+3. Cerrar sesión desde el perfil vuelve al login.
+4. `/movement/tx-001` muestra el detalle con el id.
+5. Una ruta inexistente muestra la página de error.

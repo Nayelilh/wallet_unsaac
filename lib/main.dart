@@ -1,42 +1,41 @@
-﻿import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'features/auth/data/repositories/firebase_auth_repository.dart';
-import 'features/auth/data/repositories/in_memory_auth_repository.dart';
-import 'features/auth/domain/repositories/auth_repository.dart';
-import 'features/auth/presentation/bloc/auth_bloc.dart';
-import 'features/auth/presentation/bloc/auth_event.dart';
-import 'features/auth/presentation/pages/auth_gate.dart';
+import 'package:wallet_unsaac/app.dart';
+import 'package:wallet_unsaac/core/config/firebase_bootstrap.dart';
+import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
+import 'package:wallet_unsaac/features/auth/data/repositories/firebase_auth_repository.dart';
+import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_repository.dart';
+import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.dart';
 
+/// `true` = modo local (sin Firebase). Cámbialo a `false` cuando Firebase
+/// esté configurado con `flutterfire configure`.
 const bool useLocalMode = true;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  AuthRepository repository;
 
+  final themePreferences = SharedPreferencesThemePreferences();
+  final initialThemeMode =
+      await themePreferences.readMode() ?? ThemeMode.system;
+
+  final FirebaseStatus firebaseStatus;
+  final AuthRepository authRepository;
   if (useLocalMode) {
-    repository = InMemoryAuthRepository();
+    firebaseStatus = const FirebaseStatus.notConfigured();
+    authRepository = InMemoryAuthRepository();
   } else {
-    await Firebase.initializeApp();
-    repository = FirebaseAuthRepository();
+    firebaseStatus = await FirebaseBootstrap.initialize();
+    authRepository = firebaseStatus.isReady
+        ? FirebaseAuthRepository()
+        : InMemoryAuthRepository();
   }
 
-  runApp(WalletApp(repository: repository));
-}
-
-class WalletApp extends StatelessWidget {
-  const WalletApp({super.key, required this.repository});
-  final AuthRepository repository;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => AuthBloc(repository)..add(const AuthStarted()),
-      child: MaterialApp(
-        title: 'Wallet UNSAAC',
-        theme: ThemeData(colorSchemeSeed: Colors.indigo),
-        home: const AuthGate(),
-      ),
-    );
-  }
+  runApp(
+    WalletApp(
+      authRepository: authRepository,
+      firebaseStatus: firebaseStatus,
+      themePreferences: themePreferences,
+      initialThemeMode: initialThemeMode,
+    ),
+  );
 }

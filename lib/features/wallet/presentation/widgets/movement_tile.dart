@@ -8,12 +8,16 @@ class MovementTile extends StatelessWidget {
     required this.movement,
     this.hideAmount = false,
     this.onEdit,
+    this.onTap,
     this.onDelete,
   });
 
   final Movement movement;
   final bool hideAmount;
   final VoidCallback? onEdit;
+
+  /// Se ejecuta al tocar la fila (por ejemplo, abrir el detalle).
+  final VoidCallback? onTap;
 
   /// Si se entrega, muestra el botón de eliminar. El tile no conoce el bloc:
   /// solo avisa; la pantalla decide qué evento enviar.
@@ -36,6 +40,7 @@ class MovementTile extends StatelessWidget {
 
     return Card(
       child: ListTile(
+        onTap: onTap,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: CircleAvatar(
           backgroundColor: accent.withValues(alpha: 0.12),

@@ -1,27 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/core/router/app_router.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
+import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.dart';
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
+import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
-import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
 
-/// Raíz de la aplicación.
-///
-/// Orden obligatorio del árbol:
-/// 1. `MultiRepositoryProvider` expone los repositorios.
-/// 2. `MultiBlocProvider` crea los blocs; el `create` de [MovementsBloc]
-///    lee el repositorio con `context.read`.
-/// 3. `BlocBuilder<ThemeCubit>` reconstruye el `MaterialApp` al cambiar el tema.
-///
-/// `lazy: false` crea el bloc de inmediato y `..add(MovementsStarted())`
-/// inicia la carga para evitar un parpadeo de estado inicial.
 const _simulate = String.fromEnvironment('SIMULAR_ERROR');
 
 /// Con `--dart-define=SIMULAR_ERROR=lento|alta|carga` usa un repositorio de
@@ -36,14 +29,21 @@ WalletRepository _buildRepository() {
   };
 }
 
+/// Raíz de la aplicación.
+///
+/// Orden del árbol: repositorios -> blocs (Theme, Movements, Auth) -> vista
+/// con el enrutador. El enrutador depende de [AuthBloc], por eso se crea
+/// DEBAJO de los providers y en un State (no en `build`).
 class WalletApp extends StatelessWidget {
   const WalletApp({
     super.key,
+    required this.authRepository,
     required this.firebaseStatus,
     required this.themePreferences,
     required this.initialThemeMode,
   });
 
+  final AuthRepository authRepository;
   final FirebaseStatus firebaseStatus;
   final ThemePreferences themePreferences;
   final ThemeMode initialThemeMode;
@@ -54,6 +54,7 @@ class WalletApp extends StatelessWidget {
       providers: [
         RepositoryProvider<WalletRepository>(create: (_) => _buildRepository()),
         RepositoryProvider<ThemePreferences>.value(value: themePreferences),
+        RepositoryProvider<AuthRepository>.value(value: authRepository),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -63,6 +64,10 @@ class WalletApp extends StatelessWidget {
               initialMode: initialThemeMode,
             ),
           ),
+          BlocProvider<AuthBloc>(
+            lazy: false,
+            create: (_) => AuthBloc(authRepository)..add(const AuthStarted()),
+          ),
           BlocProvider<MovementsBloc>(
             lazy: false,
             create: (context) =>
@@ -70,19 +75,52 @@ class WalletApp extends StatelessWidget {
                   ..add(const MovementsStarted()),
           ),
         ],
-        child: BlocBuilder<ThemeCubit, ThemeState>(
-          builder: (context, themeState) {
-            return MaterialApp(
-              title: 'Wallet UNSAAC',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(seedColor: themeState.seedColor),
-              darkTheme: AppTheme.dark(seedColor: themeState.seedColor),
-              themeMode: themeState.mode,
-              home: WalletHomePage(firebaseStatus: firebaseStatus),
-            );
-          },
-        ),
+        child: _WalletRouterView(firebaseStatus: firebaseStatus),
       ),
+    );
+  }
+}
+
+class _WalletRouterView extends StatefulWidget {
+  const _WalletRouterView({required this.firebaseStatus});
+
+  final FirebaseStatus firebaseStatus;
+
+  @override
+  State<_WalletRouterView> createState() => _WalletRouterViewState();
+}
+
+class _WalletRouterViewState extends State<_WalletRouterView> {
+  late final AppRouter _appRouter;
+
+  @override
+  void initState() {
+    super.initState();
+    _appRouter = AppRouter(
+      authBloc: context.read<AuthBloc>(),
+      firebaseStatus: widget.firebaseStatus,
+    );
+  }
+
+  @override
+  void dispose() {
+    _appRouter.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ThemeCubit, ThemeState>(
+      builder: (context, themeState) {
+        return MaterialApp.router(
+          title: 'Wallet UNSAAC',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(seedColor: themeState.seedColor),
+          darkTheme: AppTheme.dark(seedColor: themeState.seedColor),
+          themeMode: themeState.mode,
+          routerConfig: _appRouter.router,
+        );
+      },
     );
   }
 }

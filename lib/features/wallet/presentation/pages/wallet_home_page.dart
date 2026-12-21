@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
@@ -423,6 +425,10 @@ class _MovementList extends StatelessWidget {
                 movement: m,
                 hideAmount: hideAmount,
                 onEdit: () => _WalletHomeView._editMovement(context, m),
+                onTap: () => context.pushNamed(
+                  AppRouteNames.movementDetail,
+                  pathParameters: {'id': m.id},
+                ),
                 onDelete: () =>
                     context.read<MovementsBloc>().add(MovementRemoved(m.id)),
               ),
