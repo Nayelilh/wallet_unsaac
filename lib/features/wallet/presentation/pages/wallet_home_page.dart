@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/state/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/state/privacy_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/widgets/edit_movement_dialog.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form_sheet.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
 
 /// Pantalla principal de Wallet UNSAAC. No contiene lógica de negocio:
 /// traduce estados del [MovementsBloc] a vistas y envía eventos.
@@ -112,36 +112,64 @@ class _WalletHomeView extends StatelessWidget {
           const SizedBox(width: 8),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('add_movement'),
+        onPressed: () => _openMovementForm(context),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nueva transacción'),
+      ),
       body: _WalletBody(firebaseStatus: firebaseStatus),
     );
   }
 
-  /// Envía un alta de demostración. El id usa microsegundos para no repetirse.
-  static void _addDemo(BuildContext context, MovementType type) {
-    final isIncome = type == MovementType.income;
-    final movement = Movement(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      title: isIncome ? 'Ingreso de demostración' : 'Egreso de demostración',
-      category: 'Demostración',
-      amount: isIncome ? 150 : 25,
-      type: type,
-      date: DateTime.now(),
+  /// Abre el formulario modal para alta o edición y envía el evento adecuado.
+  static Future<void> _openMovementForm(
+    BuildContext context, {
+    Movement? movement,
+  }) async {
+    final bloc = context.read<MovementsBloc>();
+    final result = await showModalBottomSheet<Movement>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => MovementFormSheet(movement: movement),
     );
-    context.read<MovementsBloc>().add(MovementAdded(movement));
+    if (result == null || !context.mounted) return;
+    if (movement != null && result == movement) return;
+    bloc.add(
+      movement == null ? MovementAdded(result) : MovementUpdated(result),
+    );
   }
 
-  /// Abre el formulario y envía el evento solo si hubo un cambio real.
-  static Future<void> _editMovement(
+  /// Pide confirmación antes de eliminar un movimiento.
+  static Future<void> _confirmDelete(
     BuildContext context,
     Movement movement,
   ) async {
     final bloc = context.read<MovementsBloc>();
-    final edited = await showDialog<Movement>(
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => EditMovementDialog(movement: movement),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Eliminar movimiento?'),
+        content: Text(
+          'Se eliminará «${movement.title}». Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('delete_confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
     );
-    if (edited == null || edited == movement) return;
-    bloc.add(MovementUpdated(edited));
+    if ((confirmed ?? false) && context.mounted) {
+      bloc.add(MovementRemoved(movement.id));
+    }
   }
 
   Future<void> _confirmClear(BuildContext context) async {
@@ -211,7 +239,6 @@ class _WalletHomeView extends StatelessWidget {
 }
 
 /// Traduce el estado del bloc a una vista (switch exhaustivo).
-/// Reto 3: el BlocListener muestra el SnackBar; el BlocBuilder dibuja.
 class _WalletBody extends StatelessWidget {
   const _WalletBody({required this.firebaseStatus});
 
@@ -240,9 +267,6 @@ class _WalletBody extends StatelessWidget {
           );
       },
       child: BlocBuilder<MovementsBloc, MovementsState>(
-        // Reto 4: si solo cambió el filtro, no se reconstruye la pantalla
-        // (ni la tarjeta de saldo); la lista y el selector se actualizan
-        // por sus propios BlocSelector.
         buildWhen: (previous, current) =>
             !(previous is MovementsReady &&
                 current is MovementsReady &&
@@ -294,7 +318,7 @@ class _ReadyContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<PrivacyCubit, PrivacyState>(
       builder: (context, privacy) => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 88),
         children: [
           BalanceCard(
             summary: summary,
@@ -303,36 +327,6 @@ class _ReadyContent extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (isSaving) const _SavingIndicator(),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: isSaving
-                      ? null
-                      : () => _WalletHomeView._addDemo(
-                          context,
-                          MovementType.income,
-                        ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Ingreso'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: isSaving
-                      ? null
-                      : () => _WalletHomeView._addDemo(
-                          context,
-                          MovementType.expense,
-                        ),
-                  icon: const Icon(Icons.remove),
-                  label: const Text('Egreso'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           const _FilterBar(),
           const SizedBox(height: 16),
           _MovementList(hideAmount: privacy.balanceHidden),
@@ -344,8 +338,7 @@ class _ReadyContent extends StatelessWidget {
   }
 }
 
-/// Selector Todos / Ingresos / Egresos. Su propio BlocSelector lo mantiene
-/// sincronizado con el filtro sin reconstruir el resto de la pantalla.
+/// Selector Todos / Ingresos / Egresos.
 class _FilterBar extends StatelessWidget {
   const _FilterBar();
 
@@ -381,9 +374,7 @@ class _FilterBar extends StatelessWidget {
   }
 }
 
-/// Lista filtrada. El BlocSelector devuelve un record (resumen, filtro):
-/// los records se comparan por valor, así que solo reconstruye cuando
-/// cambia el resumen o el filtro (una lista nueva siempre sería «distinta»).
+/// Lista filtrada con ListView.builder y ValueKey estable por movimiento.
 class _MovementList extends StatelessWidget {
   const _MovementList({required this.hideAmount});
 
@@ -420,20 +411,30 @@ class _MovementList extends StatelessWidget {
               child: Text('${visible.length} de ${summary.movements.length}'),
             ),
             const SizedBox(height: 8),
-            for (final m in visible) ...[
-              MovementTile(
-                movement: m,
-                hideAmount: hideAmount,
-                onEdit: () => _WalletHomeView._editMovement(context, m),
-                onTap: () => context.pushNamed(
-                  AppRouteNames.movementDetail,
-                  pathParameters: {'id': m.id},
-                ),
-                onDelete: () =>
-                    context.read<MovementsBloc>().add(MovementRemoved(m.id)),
-              ),
-              const SizedBox(height: 10),
-            ],
+            ListView.builder(
+              key: const Key('movements_list'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+                final m = visible[index];
+                return Padding(
+                  key: ValueKey('movement_${m.id}'),
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: MovementTile(
+                    movement: m,
+                    hideAmount: hideAmount,
+                    onEdit: () =>
+                        _WalletHomeView._openMovementForm(context, movement: m),
+                    onTap: () => context.pushNamed(
+                      AppRouteNames.movementDetail,
+                      pathParameters: {'id': m.id},
+                    ),
+                    onDelete: () => _WalletHomeView._confirmDelete(context, m),
+                  ),
+                );
+              },
+            ),
           ],
         );
       },
@@ -441,8 +442,7 @@ class _MovementList extends StatelessWidget {
   }
 }
 
-/// Reto 2: barra lineal y texto. `liveRegion` hace que el lector de pantalla
-/// anuncie «Guardando…» sin que el usuario tenga que buscarlo.
+/// Barra lineal y texto con liveRegion para accesibilidad.
 class _SavingIndicator extends StatelessWidget {
   const _SavingIndicator();
 
@@ -508,12 +508,20 @@ class _EmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Center(
-        child: Text(
-          'Todavía no registraste movimientos.',
-          style: Theme.of(context).textTheme.bodyLarge,
+    return Card(
+      key: const Key('empty_movements'),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.receipt_long_outlined, size: 40),
+            const SizedBox(height: 12),
+            Text(
+              'Todavía no registraste movimientos.',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ],
         ),
       ),
     );
