@@ -13,6 +13,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementUpdated>(_onUpdated);
     on<MovementsCleared>(_onCleared);
     on<MovementsFilterChanged>(_onFilterChanged);
+    on<MovementsSearchChanged>(_onSearchChanged);
   }
 
   final WalletRepository _repository;
@@ -39,6 +40,21 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     final current = state;
     return current is MovementsReady ? current.filter : MovementFilter.all;
   }
+    /// Texto de búsqueda activo (Reto 2). Se conserva al agregar, editar o eliminar.
+  String get _currentQuery {
+    final current = state;
+    return current is MovementsReady ? current.query : '';
+  }
+
+  void _onSearchChanged(
+    MovementsSearchChanged event,
+    Emitter<MovementsState> emit,
+  ) {
+    final current = state;
+    if (current is MovementsReady) {
+      emit(current.copyWith(query: event.query));
+    }
+  }
 
   /// Reto 4: solo cambia el filtro; no llama al repositorio.
   void _onFilterChanged(
@@ -63,13 +79,20 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-  Future<void> _onAdded(
+    Future<void> _onAdded(
     MovementAdded event,
     Emitter<MovementsState> emit,
   ) async {
     final visible = _visibleSummary;
     if (visible != null) {
-      emit(MovementsReady(visible, isSaving: true, filter: _currentFilter));
+      emit(
+        MovementsReady(
+          visible,
+          isSaving: true,
+          filter: _currentFilter,
+          query: _currentQuery,
+        ),
+      );
     }
     await _execute(
       emit,
@@ -101,7 +124,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     return _execute(emit, clearFailureMessage, _repository.clearMovements);
   }
 
-  Future<void> _execute(
+    Future<void> _execute(
     Emitter<MovementsState> emit,
     String failureMessage,
     Future<WalletSummary> Function() operation, {
@@ -110,11 +133,12 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     if (emit.isDone) return;
     final visible = _visibleSummary;
     final filter = _currentFilter;
+    final query = _currentQuery;
     if (showLoading) emit(const MovementsLoading());
     try {
       final summary = await operation();
       if (emit.isDone) return;
-      emit(MovementsReady(summary, filter: filter));
+      emit(MovementsReady(summary, filter: filter, query: query));
     } on Exception {
       if (emit.isDone) return;
       emit(MovementsFailure(failureMessage, summary: visible));

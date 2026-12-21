@@ -18,6 +18,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form_sheet.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_search.dart';
 
 /// Pantalla principal de Wallet UNSAAC. No contiene lógica de negocio:
 /// traduce estados del [MovementsBloc] a vistas y envía eventos.
@@ -271,8 +272,7 @@ class _WalletBody extends StatelessWidget {
             !(previous is MovementsReady &&
                 current is MovementsReady &&
                 previous.summary == current.summary &&
-                previous.isSaving == current.isSaving &&
-                previous.filter != current.filter),
+                previous.isSaving == current.isSaving),
         builder: (context, state) {
           return switch (state) {
             MovementsInitial _ || MovementsLoading _ => const Center(
@@ -328,6 +328,8 @@ class _ReadyContent extends StatelessWidget {
           const SizedBox(height: 16),
           if (isSaving) const _SavingIndicator(),
           const _FilterBar(),
+          const _SearchField(key: ValueKey('search_field')),
+          const SizedBox(height: 12),
           const SizedBox(height: 16),
           _MovementList(hideAmount: privacy.balanceHidden),
           const SizedBox(height: 12),
@@ -341,6 +343,7 @@ class _ReadyContent extends StatelessWidget {
 /// Selector Todos / Ingresos / Egresos.
 class _FilterBar extends StatelessWidget {
   const _FilterBar();
+
 
   @override
   Widget build(BuildContext context) {
@@ -374,6 +377,53 @@ class _FilterBar extends StatelessWidget {
   }
 }
 
+/// Campo de búsqueda por título o categoría (Reto 2).
+class _SearchField extends StatefulWidget {
+  const _SearchField({super.key});
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _change(String value) {
+    context.read<MovementsBloc>().add(MovementsSearchChanged(value));
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      key: const Key('movement_search'),
+      controller: _controller,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        labelText: 'Buscar por título o categoría',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _controller.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Borrar búsqueda',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () {
+                  _controller.clear();
+                  _change('');
+                },
+              ),
+      ),
+      onChanged: _change,
+    );
+  }
+}
+
 /// Lista filtrada con ListView.builder y ValueKey estable por movimiento.
 class _MovementList extends StatelessWidget {
   const _MovementList({required this.hideAmount});
@@ -385,23 +435,31 @@ class _MovementList extends StatelessWidget {
     return BlocSelector<
       MovementsBloc,
       MovementsState,
-      (WalletSummary, MovementFilter)?
+      (WalletSummary, MovementFilter, String)?
     >(
       selector: (state) => switch (state) {
-        MovementsReady(:final summary, :final filter) => (summary, filter),
+        MovementsReady(:final summary, :final filter, :final query) => (
+          summary,
+          filter,
+          query,
+        ),
         MovementsFailure(:final summary) =>
-          summary == null ? null : (summary, MovementFilter.all),
+          summary == null ? null : (summary, MovementFilter.all, ''),
         _ => null,
       },
       builder: (context, data) {
         if (data == null) return const SizedBox.shrink();
-        final (summary, filter) = data;
+        final (summary, filter, query) = data;
         if (summary.isEmpty) return const _EmptyView();
-        final visible = summary.movements.where(filter.matches).toList();
+        final visible = summary.movements
+            .where((m) =>
+                filter.matches(m) && MovementSearch(m).matchesQuery(query))
+            .toList();
         if (visible.isEmpty) {
           return const Padding(
+            key: Key('no_results'),
             padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: Text('No hay movimientos de este tipo.')),
+            child: Center(child: Text('No hay movimientos que coincidan.')),
           );
         }
         return Column(
@@ -441,6 +499,7 @@ class _MovementList extends StatelessWidget {
     );
   }
 }
+
 
 /// Barra lineal y texto con liveRegion para accesibilidad.
 class _SavingIndicator extends StatelessWidget {

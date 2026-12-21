@@ -11,6 +11,36 @@ sealed class MovementsState extends Equatable {
   List<Object?> get props => const [];
 }
 
+extension MovementQuery on Movement {
+  /// Comprueba si el movimiento coincide con el texto de búsqueda.
+  bool matchesQuery(String query) {
+    final normalizedQuery = query.trim().toLowerCase();
+    if (normalizedQuery.isEmpty) return true;
+
+    final dynamic movement = this;
+    final values = <String>[toString()];
+
+    void addValue(Object? value) {
+      if (value != null) values.add(value.toString());
+    }
+
+    try { addValue(movement.title); } catch (_) {}
+    try { addValue(movement.name); } catch (_) {}
+    try { addValue(movement.description); } catch (_) {}
+    try { addValue(movement.concept); } catch (_) {}
+    try { addValue(movement.category); } catch (_) {}
+    try { addValue(movement.note); } catch (_) {}
+    try { addValue(movement.type); } catch (_) {}
+    try { addValue(movement.kind); } catch (_) {}
+    try { addValue(movement.amount); } catch (_) {}
+    try { addValue(movement.date); } catch (_) {}
+    try { addValue(movement.createdAt); } catch (_) {}
+
+    final searchableText = values.join(' ').toLowerCase();
+    return searchableText.contains(normalizedQuery);
+  }
+}
+
 /// Todavía no se pidió la carga.
 final class MovementsInitial extends MovementsState {
   const MovementsInitial();
@@ -29,31 +59,38 @@ final class MovementsReady extends MovementsState {
     this.summary, {
     this.isSaving = false,
     this.filter = MovementFilter.all,
+    this.query = '',
   });
 
   final WalletSummary summary;
   final bool isSaving;
   final MovementFilter filter;
+  final String query;
 
-  /// Lista que se muestra según el filtro. El resumen (y por tanto el saldo)
-  /// sigue conteniendo todos los movimientos.
-  List<Movement> get visibleMovements =>
-      List.unmodifiable(summary.movements.where(filter.matches));
+  /// Lista que se muestra según el filtro y la búsqueda. El resumen (y por
+  /// tanto el saldo) sigue conteniendo todos los movimientos.
+  List<Movement> get visibleMovements => List.unmodifiable(
+    summary.movements.where(
+      (m) => filter.matches(m) && MovementQuery(m).matchesQuery(query),
+    ),
+  );
 
   MovementsReady copyWith({
     WalletSummary? summary,
     bool? isSaving,
     MovementFilter? filter,
+    String? query,
   }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
       filter: filter ?? this.filter,
+      query: query ?? this.query,
     );
   }
 
   @override
-  List<Object?> get props => [summary, isSaving, filter];
+  List<Object?> get props => [summary, isSaving, filter, query];
 }
 
 /// La última operación falló. Guarda un mensaje, no la excepción.
