@@ -14,6 +14,7 @@ import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart
 
 const _simulate = String.fromEnvironment('SIMULAR_ERROR');
 
@@ -71,8 +72,7 @@ class WalletApp extends StatelessWidget {
           BlocProvider<MovementsBloc>(
             lazy: false,
             create: (context) =>
-                MovementsBloc(repository: context.read<WalletRepository>())
-                  ..add(const MovementsStarted()),
+                MovementsBloc(repository: context.read<WalletRepository>()),
           ),
         ],
         child: _WalletRouterView(firebaseStatus: firebaseStatus),
@@ -110,17 +110,25 @@ class _WalletRouterViewState extends State<_WalletRouterView> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ThemeCubit, ThemeState>(
-      builder: (context, themeState) {
-        return MaterialApp.router(
-          title: 'Wallet UNSAAC',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(seedColor: themeState.seedColor),
-          darkTheme: AppTheme.dark(seedColor: themeState.seedColor),
-          themeMode: themeState.mode,
-          routerConfig: _appRouter.router,
-        );
-      },
+    return BlocListener<AuthBloc, AuthState>(
+      // Carga los movimientos al pasar a Authenticated (login o sesión
+      // restaurada); no antes.
+      listenWhen: (previous, current) =>
+          current is Authenticated && previous is! Authenticated,
+      listener: (context, _) =>
+          context.read<MovementsBloc>().add(const MovementsStarted()),
+      child: BlocBuilder<ThemeCubit, ThemeState>(
+        builder: (context, themeState) {
+          return MaterialApp.router(
+            title: 'Wallet UNSAAC',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(seedColor: themeState.seedColor),
+            darkTheme: AppTheme.dark(seedColor: themeState.seedColor),
+            themeMode: themeState.mode,
+            routerConfig: _appRouter.router,
+          );
+        },
+      ),
     );
   }
 }
