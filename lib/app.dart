@@ -17,6 +17,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/core/network/json_api_client.dart';
 import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/data/repositories/cached_weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/data/cache/shared_preferences_weather_cache.dart';
 import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/presentation/weather_bloc.dart';
 import 'package:wallet_unsaac/features/exchange/data/repositories/exchange_rate_api_repository.dart';
@@ -38,10 +40,13 @@ WalletRepository _buildRepository() {
 }
 
 WeatherRepository _buildWeatherRepository() =>
-    OpenMeteoWeatherRepository(client: JsonApiClient());
+    CachedWeatherRepository(
+      inner: OpenMeteoWeatherRepository(client: JsonApiClient()),
+      cache: SharedPreferencesWeatherCache(),
+    );
 
 ExchangeRateRepository _buildExchangeRepository() =>
-  ExchangeRateApiRepository(client: JsonApiClient());
+    ExchangeRateApiRepository(client: JsonApiClient());
 
 /// Raíz de la aplicación.
 ///
