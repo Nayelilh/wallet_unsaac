@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/features/exchange/presentation/widgets/exchange_rate_card.dart';
+import 'package:wallet_unsaac/features/weather/presentation/widgets/weather_card.dart';
 import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
@@ -20,8 +22,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_search.dart';
 
-/// Pantalla principal de Wallet UNSAAC. No contiene lógica de negocio:
-/// traduce estados del [MovementsBloc] a vistas y envía eventos.
+/// Pantalla principal de Wallet UNSAAC. No contiene lÃ³gica de negocio:
+/// traduce estados del [MovementsBloc] a vistas y envÃ­a eventos.
 class WalletHomePage extends StatelessWidget {
   const WalletHomePage({super.key, required this.firebaseStatus});
 
@@ -102,7 +104,7 @@ class _WalletHomeView extends StatelessWidget {
             onPressed: () => context.read<ThemeCubit>().cycle(),
           ),
           PopupMenuButton<String>(
-            tooltip: 'Más opciones',
+            tooltip: 'MÃ¡s opciones',
             onSelected: (value) {
               if (value == 'clear') _confirmClear(context);
               if (value == 'trash') context.pushNamed(AppRouteNames.trash);
@@ -119,13 +121,13 @@ class _WalletHomeView extends StatelessWidget {
         key: const Key('add_movement'),
         onPressed: () => _openMovementForm(context),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Nueva transacción'),
+        label: const Text('Nueva transacciÃ³n'),
       ),
       body: _WalletBody(firebaseStatus: firebaseStatus),
     );
   }
 
-  /// Abre el formulario modal para alta o edición y envía el evento adecuado.
+  /// Abre el formulario modal para alta o ediciÃ³n y envÃ­a el evento adecuado.
   static Future<void> _openMovementForm(
     BuildContext context, {
     Movement? movement,
@@ -144,7 +146,7 @@ class _WalletHomeView extends StatelessWidget {
     );
   }
 
-  /// Pide confirmación antes de eliminar un movimiento.
+  /// Pide confirmaciÃ³n antes de eliminar un movimiento.
   static Future<void> _confirmDelete(
     BuildContext context,
     Movement movement,
@@ -153,9 +155,9 @@ class _WalletHomeView extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Eliminar movimiento?'),
+        title: const Text('Â¿Eliminar movimiento?'),
         content: Text(
-          'Se eliminará «${movement.title}». Esta acción no se puede deshacer.',
+          'Se eliminarÃ¡ Â«${movement.title}Â». Esta acciÃ³n no se puede deshacer.',
         ),
         actions: [
           TextButton(
@@ -180,9 +182,9 @@ class _WalletHomeView extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Vaciar historial?'),
+        title: const Text('Â¿Vaciar historial?'),
         content: const Text(
-          'Se eliminarán todos los movimientos de esta sesión.',
+          'Se eliminarÃ¡n todos los movimientos de esta sesiÃ³n.',
         ),
         actions: [
           TextButton(
@@ -335,7 +337,12 @@ class _ReadyContent extends StatelessWidget {
           const SizedBox(height: 16),
           _MovementList(hideAmount: privacy.balanceHidden),
           const SizedBox(height: 12),
-          FirebaseStatusCard(status: firebaseStatus),
+          const SizedBox(height: 16),
+        const WeatherCard(),
+        const SizedBox(height: 12),
+        const ExchangeRateCard(),
+        const SizedBox(height: 16),
+        FirebaseStatusCard(status: firebaseStatus),
         ],
       ),
     );
@@ -378,7 +385,7 @@ class _FilterBar extends StatelessWidget {
   }
 }
 
-/// Campo de búsqueda por título o categoría (Reto 2).
+/// Campo de bÃºsqueda por tÃ­tulo o categorÃ­a (Reto 2).
 class _SearchField extends StatefulWidget {
   const _SearchField({super.key});
 
@@ -407,12 +414,12 @@ class _SearchFieldState extends State<_SearchField> {
       controller: _controller,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        labelText: 'Buscar por título o categoría',
+        labelText: 'Buscar por tÃ­tulo o categorÃ­a',
         prefixIcon: const Icon(Icons.search_rounded),
         suffixIcon: _controller.text.isEmpty
             ? null
             : IconButton(
-                tooltip: 'Borrar búsqueda',
+                tooltip: 'Borrar bÃºsqueda',
                 icon: const Icon(Icons.close_rounded),
                 onPressed: () {
                   _controller.clear();
@@ -578,7 +585,7 @@ class _EmptyView extends StatelessWidget {
             const Icon(Icons.receipt_long_outlined, size: 40),
             const SizedBox(height: 12),
             Text(
-              'Todavía no registraste movimientos.',
+              'TodavÃ­a no registraste movimientos.',
               style: Theme.of(context).textTheme.bodyLarge,
             ),
           ],
@@ -622,3 +629,4 @@ class _ErrorView extends StatelessWidget {
     );
   }
 }
+
