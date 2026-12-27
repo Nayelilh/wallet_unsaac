@@ -225,3 +225,15 @@ restaurada). Cancela la suscripción en `dispose`.
 3. Cerrar sesión desde el perfil vuelve al login.
 4. `/movement/tx-001` muestra el detalle con el id.
 5. Una ruta inexistente muestra la página de error.
+## Sesión 7: APIs REST
+
+- **Clima:** [Open-Meteo](https://open-meteo.com/en/docs), sin clave.
+- **Tipo de cambio (Reto 1):** [ExchangeRate-API](https://www.exchangerate-api.com/), acceso abierto con atribución.
+- **Servicio con clave (Reto 3):** variante autenticada del mismo servicio.
+
+Variables (`--dart-define`): `OPEN_METEO_BASE_URL`, `EXCHANGE_BASE_URL`,
+`EXCHANGE_API_KEY`. La clave nunca se guarda en el repositorio ni en la caché.
+
+Errores: network y timeout (reintento automático una vez), server (una vez),
+401, 403, 404, JSON inválido (sin reintento). Servicio apagado: ejecutar con
+`--dart-define=OPEN_METEO_BASE_URL=https://host-invalido.example`.
