@@ -9,6 +9,7 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
+import 'helpers/fake_services.dart';
 
 class _MemoryThemePreferences implements ThemePreferences {
   ThemeMode? _mode;
@@ -38,18 +39,20 @@ Future<void> _pumpEmptyWallet(WidgetTester tester) async {
   });
 
   await tester.pumpWidget(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider<ThemeCubit>(
-          create: (_) => ThemeCubit(
-            preferences: _MemoryThemePreferences(),
-            initialMode: ThemeMode.light,
+    withFakeExternalServices(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<ThemeCubit>(
+            create: (_) => ThemeCubit(
+              preferences: _MemoryThemePreferences(),
+              initialMode: ThemeMode.light,
+            ),
           ),
+          BlocProvider<MovementsBloc>.value(value: bloc),
+        ],
+        child: const MaterialApp(
+          home: WalletHomePage(firebaseStatus: FirebaseStatus.notConfigured()),
         ),
-        BlocProvider<MovementsBloc>.value(value: bloc),
-      ],
-      child: const MaterialApp(
-        home: WalletHomePage(firebaseStatus: FirebaseStatus.notConfigured()),
       ),
     ),
   );

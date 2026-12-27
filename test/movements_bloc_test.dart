@@ -89,13 +89,24 @@ void main() {
     );
 
     blocTest<MovementsBloc, MovementsState>(
-      'emite el resumen sin el movimiento al eliminar',
+      'emite el resumen con el movimiento eliminado en la papelera',
       build: () => MovementsBloc(repository: _repo()),
-      seed: () => MovementsReady(_baseSummary()),
-      act: (bloc) => bloc.add(const MovementRemoved('a')),
-      expect: () => [
-        MovementsReady(WalletSummary(movements: [_pasaje])),
-      ],
+      act: (bloc) async {
+        bloc.add(const MovementsStarted());
+        await bloc.stream.firstWhere((state) => state is MovementsReady);
+        bloc.add(const MovementRemoved('a'));
+      },
+      verify: (bloc) {
+        final state = bloc.state as MovementsReady;
+        expect(state.summary.active.map((movement) => movement.id), ['b']);
+        expect(state.summary.trashed.map((movement) => movement.id), ['a']);
+        expect(
+          state.summary.movements
+              .firstWhere((movement) => movement.id == 'a')
+              .deletedAt,
+          isNotNull,
+        );
+      },
     );
 
     // ---- Ampliaciones ----

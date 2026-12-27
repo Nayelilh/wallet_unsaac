@@ -15,6 +15,10 @@ import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+import 'package:wallet_unsaac/core/network/json_api_client.dart';
+import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/presentation/weather_bloc.dart';
 
 const _simulate = String.fromEnvironment('SIMULAR_ERROR');
 
@@ -30,6 +34,9 @@ WalletRepository _buildRepository() {
   };
 }
 
+WeatherRepository _buildWeatherRepository() =>
+    OpenMeteoWeatherRepository(client: JsonApiClient());
+
 /// Raíz de la aplicación.
 ///
 /// Orden del árbol: repositorios -> blocs (Theme, Movements, Auth) -> vista
@@ -42,12 +49,14 @@ class WalletApp extends StatelessWidget {
     required this.firebaseStatus,
     required this.themePreferences,
     required this.initialThemeMode,
+    this.weatherRepository,
   });
 
   final AuthRepository authRepository;
   final FirebaseStatus firebaseStatus;
   final ThemePreferences themePreferences;
   final ThemeMode initialThemeMode;
+  final WeatherRepository? weatherRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +65,9 @@ class WalletApp extends StatelessWidget {
         RepositoryProvider<WalletRepository>(create: (_) => _buildRepository()),
         RepositoryProvider<ThemePreferences>.value(value: themePreferences),
         RepositoryProvider<AuthRepository>.value(value: authRepository),
+        RepositoryProvider<WeatherRepository>(
+          create: (_) => weatherRepository ?? _buildWeatherRepository(),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -73,6 +85,11 @@ class WalletApp extends StatelessWidget {
             lazy: false,
             create: (context) =>
                 MovementsBloc(repository: context.read<WalletRepository>()),
+          ),
+          BlocProvider<WeatherBloc>(
+            create: (context) => WeatherBloc(
+              fetch: context.read<WeatherRepository>().fetchCurrent,
+            ),
           ),
         ],
         child: _WalletRouterView(firebaseStatus: firebaseStatus),

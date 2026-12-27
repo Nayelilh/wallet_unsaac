@@ -43,7 +43,15 @@ class InMemoryWalletRepository implements WalletRepository {
   @override
   Future<WalletSummary> removeMovement(String movementId) async {
     await _simulateNetwork();
-    _movements.removeWhere((movement) => movement.id == movementId);
+    final index = _movements.indexWhere((movement) => movement.id == movementId);
+    if (index != -1) {
+      final movement = _movements[index];
+      if (movement.deletedAt == null) {
+        _movements[index] = movement.copyWith(
+          deletedAt: DateTime.now(),
+        );
+      }
+    }
     final summary = _snapshot();
     _changes.add(summary);
     return summary;

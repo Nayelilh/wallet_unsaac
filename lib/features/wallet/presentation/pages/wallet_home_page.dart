@@ -171,7 +171,7 @@ class _WalletHomeView extends StatelessWidget {
       ),
     );
     if ((confirmed ?? false) && context.mounted) {
-      bloc.add(MovementRemoved(movement.id));
+      bloc.add(MovementTrashed(movement.id));
     }
   }
 
