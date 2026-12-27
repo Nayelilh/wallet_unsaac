@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/router/app_router.dart';
@@ -18,7 +18,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/core/network/json_api_client.dart';
 import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/data/repositories/cached_weather_repository.dart';
-import 'package:wallet_unsaac/features/weather/data/cache/shared_preferences_weather_cache.dart';
+import 'package:wallet_unsaac/features/weather/data/cache/weather_cache.dart';
 import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/presentation/weather_bloc.dart';
 import 'package:wallet_unsaac/features/exchange/data/repositories/exchange_rate_api_repository.dart';
@@ -28,7 +28,7 @@ import 'package:wallet_unsaac/features/exchange/presentation/exchange_bloc.dart'
 const _simulate = String.fromEnvironment('SIMULAR_ERROR');
 
 /// Con `--dart-define=SIMULAR_ERROR=lento|alta|carga` usa un repositorio de
-/// demostración. Sin la bandera, usa el repositorio en memoria normal.
+/// demostraciÃ³n. Sin la bandera, usa el repositorio en memoria normal.
 WalletRepository _buildRepository() {
   final base = InMemoryWalletRepository();
   return switch (_simulate) {
@@ -48,9 +48,9 @@ WeatherRepository _buildWeatherRepository() =>
 ExchangeRateRepository _buildExchangeRepository() =>
     ExchangeRateApiRepository(client: JsonApiClient());
 
-/// Raíz de la aplicación.
+/// RaÃ­z de la aplicaciÃ³n.
 ///
-/// Orden del árbol: repositorios -> blocs (Theme, Movements, Auth) -> vista
+/// Orden del Ã¡rbol: repositorios -> blocs (Theme, Movements, Auth) -> vista
 /// con el enrutador. El enrutador depende de [AuthBloc], por eso se crea
 /// DEBAJO de los providers y en un State (no en `build`).
 class WalletApp extends StatelessWidget {
@@ -149,7 +149,7 @@ class _WalletRouterViewState extends State<_WalletRouterView> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
-      // Carga los movimientos al pasar a Authenticated (login o sesión
+      // Carga los movimientos al pasar a Authenticated (login o sesiÃ³n
       // restaurada); no antes.
       listenWhen: (previous, current) =>
           current is Authenticated && previous is! Authenticated,
@@ -170,3 +170,4 @@ class _WalletRouterViewState extends State<_WalletRouterView> {
     );
   }
 }
+
