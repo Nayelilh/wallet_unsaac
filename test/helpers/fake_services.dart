@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/network/api_failure.dart';
+import 'package:wallet_unsaac/features/exchange/presentation/exchange_bloc.dart';
 import 'package:wallet_unsaac/features/weather/domain/entities/weather.dart';
 import 'package:wallet_unsaac/features/weather/presentation/weather_bloc.dart';
 
@@ -11,6 +12,11 @@ Widget withFakeExternalServices(Widget child) {
     providers: [
       BlocProvider<WeatherBloc>(
         create: (_) => WeatherBloc(
+          fetch: () async => throw const ApiException(ApiFailureReason.network),
+        ),
+      ),
+      BlocProvider<ExchangeBloc>(
+        create: (_) => ExchangeBloc(
           fetch: () async => throw const ApiException(ApiFailureReason.network),
         ),
       ),

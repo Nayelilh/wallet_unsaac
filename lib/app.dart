@@ -19,6 +19,9 @@ import 'package:wallet_unsaac/core/network/json_api_client.dart';
 import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/presentation/weather_bloc.dart';
+import 'package:wallet_unsaac/features/exchange/data/repositories/exchange_rate_api_repository.dart';
+import 'package:wallet_unsaac/features/exchange/domain/repositories/exchange_rate_repository.dart';
+import 'package:wallet_unsaac/features/exchange/presentation/exchange_bloc.dart';
 
 const _simulate = String.fromEnvironment('SIMULAR_ERROR');
 
@@ -37,6 +40,9 @@ WalletRepository _buildRepository() {
 WeatherRepository _buildWeatherRepository() =>
     OpenMeteoWeatherRepository(client: JsonApiClient());
 
+ExchangeRateRepository _buildExchangeRepository() =>
+  ExchangeRateApiRepository(client: JsonApiClient());
+
 /// Raíz de la aplicación.
 ///
 /// Orden del árbol: repositorios -> blocs (Theme, Movements, Auth) -> vista
@@ -50,6 +56,7 @@ class WalletApp extends StatelessWidget {
     required this.themePreferences,
     required this.initialThemeMode,
     this.weatherRepository,
+    this.exchangeRepository,
   });
 
   final AuthRepository authRepository;
@@ -57,6 +64,7 @@ class WalletApp extends StatelessWidget {
   final ThemePreferences themePreferences;
   final ThemeMode initialThemeMode;
   final WeatherRepository? weatherRepository;
+  final ExchangeRateRepository? exchangeRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +75,9 @@ class WalletApp extends StatelessWidget {
         RepositoryProvider<AuthRepository>.value(value: authRepository),
         RepositoryProvider<WeatherRepository>(
           create: (_) => weatherRepository ?? _buildWeatherRepository(),
+        ),
+        RepositoryProvider<ExchangeRateRepository>(
+          create: (_) => exchangeRepository ?? _buildExchangeRepository(),
         ),
       ],
       child: MultiBlocProvider(
@@ -89,6 +100,11 @@ class WalletApp extends StatelessWidget {
           BlocProvider<WeatherBloc>(
             create: (context) => WeatherBloc(
               fetch: context.read<WeatherRepository>().fetchCurrent,
+            ),
+          ),
+          BlocProvider<ExchangeBloc>(
+            create: (context) => ExchangeBloc(
+              fetch: context.read<ExchangeRateRepository>().fetchRate,
             ),
           ),
         ],
