@@ -33,6 +33,13 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Firebase rules emulator tests
+rules_test/node_modules/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+gitleaks-report*.json
+
 # Symbolication related
 app.*.symbols
 
