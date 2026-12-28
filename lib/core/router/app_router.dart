@@ -7,6 +7,7 @@ import 'package:wallet_unsaac/features/auth/presentation/pages/login_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/profile_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/splash_page.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/movement_detail_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/trash_page.dart';
@@ -67,6 +68,15 @@ class AppRouter {
                   name: AppRouteNames.home,
                   builder: (context, state) =>
                       WalletHomePage(firebaseStatus: firebaseStatus),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/dashboard',
+                  name: 'dashboard',
+                  builder: (context, state) => const DashboardPage(),
                 ),
               ],
             ),

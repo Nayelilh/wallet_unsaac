@@ -8,6 +8,7 @@ class ShellScaffold extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   @override
+
   Widget build(BuildContext context) {
     return Scaffold(
       body: navigationShell,
@@ -22,6 +23,11 @@ class ShellScaffold extends StatelessWidget {
             icon: Icon(Icons.account_balance_wallet_outlined),
             selectedIcon: Icon(Icons.account_balance_wallet),
             label: 'Billetera',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights),
+            label: 'Panel',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
