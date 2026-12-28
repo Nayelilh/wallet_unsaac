@@ -10,6 +10,7 @@ import 'package:wallet_unsaac/features/dashboard/domain/entities/dashboard_data.
 import 'package:wallet_unsaac/features/dashboard/presentation/dashboard_style.dart';
 import 'package:wallet_unsaac/features/dashboard/presentation/widgets/balance_line_chart.dart';
 import 'package:wallet_unsaac/features/dashboard/presentation/widgets/category_pie_chart.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/widgets/expense_comparison_card.dart';
 import 'package:wallet_unsaac/features/dashboard/presentation/widgets/monthly_bar_chart.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
@@ -17,7 +18,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
-/// Panel con indicadores y gráficas. Lee el mismo [MovementsBloc] de la
+/// Panel con indicadores y gr\u00E1ficas. Lee el mismo [MovementsBloc] de la
 /// billetera: no existe una segunda fuente de datos.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -40,7 +41,7 @@ class DashboardPage extends StatelessWidget {
         ),
       ),
       body: BlocBuilder<MovementsBloc, MovementsState>(
-        // Solo se reconstruye si cambia el resumen (no por isSaving ni búsqueda).
+        // Solo se reconstruye si camb\u00FAsqueda).
         buildWhen: (previous, current) =>
             previous.runtimeType != current.runtimeType ||
             _summaryOf(previous) != _summaryOf(current),
@@ -165,10 +166,14 @@ class _DashboardViewState extends State<_DashboardView> {
           const Padding(
             key: Key('dash_no_results'),
             padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: Text('No hay movimientos en este período.')),
+            child: Center(child: Text('No hay movimientos en este per\u00EDodo.')),
           )
         else ...[
-          _ChartCard(
+          if (data.comparison != null) ...[
+              ExpenseComparisonCard(comparison: data.comparison!),
+              const SizedBox(height: 12),
+            ],
+            _ChartCard(
             child: CategoryPieChart(
               categories: data.categories,
               type: data.categoryType,
@@ -215,7 +220,7 @@ class _DashboardEmpty extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Aún no hay movimientos para mostrar.\nRegistra uno en Billetera.',
+              'A\u00FAn no hay movimientos para mostrar.\nRegistra uno en Billetera.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -295,7 +300,7 @@ class _FilterBar extends StatelessWidget {
               icon: const Icon(Icons.date_range_rounded),
               label: Text(
                 hasRange
-                    ? '${formatDay(filter.from!)} – ${formatDay(filter.to!)}'
+                    ? '${formatDay(filter.from!)} \u2013 ${formatDay(filter.to!)}'
                     : 'Rango de fechas',
               ),
             ),
@@ -357,7 +362,7 @@ class _Indicators extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          '${data.count} movimientos en el período',
+          '${data.count} movimientos en el per\u00EDodo',
           key: const Key('dash_count'),
           style: Theme.of(context).textTheme.bodySmall,
         ),

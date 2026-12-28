@@ -19,25 +19,29 @@ class ExpenseComparisonCard extends StatelessWidget {
 
     final (icon, color, badgeText) = switch (change) {
       null => (
-        Icons.remove_rounded,
-        scheme.onSurfaceVariant,
-        'Sin base previa',
-      ),
+          Icons.remove_rounded,
+          scheme.onSurfaceVariant,
+          'Sin base previa',
+        ),
       > 0 => (
-        Icons.north_east_rounded,
-        expenseColor(context),
-        '+${change.toStringAsFixed(1)}%',
-      ),
+          Icons.north_east_rounded,
+          expenseColor(context),
+          '+${change.toStringAsFixed(1)} %',
+        ),
       < 0 => (
-        Icons.south_east_rounded,
-        incomeColor(context),
-        '${change.toStringAsFixed(1)}%',
-      ),
-      _ => (Icons.trending_flat_rounded, scheme.onSurfaceVariant, '0.0%'),
+          Icons.south_east_rounded,
+          incomeColor(context),
+          '${change.toStringAsFixed(1)} %',
+        ),
+      _ => (
+          Icons.trending_flat_rounded,
+          scheme.onSurfaceVariant,
+          '0.0 %',
+        ),
     };
 
     return Card(
-      key: const Key('dash_expense_comparison'),
+      key: const Key('dash_comparison'),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -47,7 +51,7 @@ class ExpenseComparisonCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Egresos: $currentMonth vs. $previousMonth',
+                    'Egresos de $currentMonth',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
