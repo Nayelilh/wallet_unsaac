@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,6 +20,11 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dar
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
+
+typedef _DashboardComputeInput = (WalletSummary, DashboardFilter);
+
+DashboardData _buildDashboardInIsolate(_DashboardComputeInput input) =>
+    DashboardCalculator.build(input.$1, filter: input.$2);
 
 /// Panel con indicadores y gr\u00E1ficas. Lee el mismo [MovementsBloc] de la
 /// billetera: no existe una segunda fuente de datos.
@@ -110,6 +118,8 @@ class _DashboardView extends StatefulWidget {
 }
 
 class _DashboardViewState extends State<_DashboardView> {
+  static const _computeThreshold = 10000;
+
   DashboardFilter _filter = const DashboardFilter();
 
   Future<void> _exportCsv(DashboardData data) async {
@@ -129,35 +139,76 @@ class _DashboardViewState extends State<_DashboardView> {
   }
 
   // Se recalcula solo si cambia el resumen o el filtro.
-  WalletSummary? _cachedSummary;
-  DashboardFilter? _cachedFilter;
   DashboardData? _cachedData;
+  var _isCalculating = false;
+  var _calculationVersion = 0;
 
-  DashboardData get _data {
-    final cached = _cachedData;
-    if (cached != null &&
-        _cachedSummary == widget.summary &&
-        _cachedFilter == _filter) {
-      return cached;
+  @override
+  void initState() {
+    super.initState();
+    _calculateData();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DashboardView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.summary != widget.summary) _calculateData();
+  }
+
+  void _calculateData() {
+    final summary = widget.summary;
+    final filter = _filter;
+    final version = ++_calculationVersion;
+
+    if (summary.movements.length < _computeThreshold) {
+      _cachedData = DashboardCalculator.build(summary, filter: filter);
+      _isCalculating = false;
+      return;
     }
-    _cachedSummary = widget.summary;
-    _cachedFilter = _filter;
-    return _cachedData = DashboardCalculator.build(
-      widget.summary,
-      filter: _filter,
-    );
+
+    _cachedData = null;
+    _isCalculating = true;
+    unawaited(_calculateInIsolate(summary, filter, version));
+  }
+
+  Future<void> _calculateInIsolate(
+    WalletSummary summary,
+    DashboardFilter filter,
+    int version,
+  ) async {
+    late final DashboardData data;
+    try {
+      data = await compute(
+        _buildDashboardInIsolate,
+        (summary, filter),
+      );
+    } on Object {
+      // Keep the panel usable if isolate execution is unavailable.
+      data = DashboardCalculator.build(summary, filter: filter);
+    }
+    if (!mounted || version != _calculationVersion) return;
+    setState(() {
+      _cachedData = data;
+      _isCalculating = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.summary.isEmpty) return const _DashboardEmpty();
-    final data = _data;
+    final data = _cachedData;
+    if (_isCalculating || data == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         _FilterBar(
           filter: _filter,
-          onChanged: (filter) => setState(() => _filter = filter),
+          onChanged: (filter) {
+            setState(() => _filter = filter);
+            _calculateData();
+          },
         ),
         const SizedBox(height: 16),
         _Indicators(data: data),
