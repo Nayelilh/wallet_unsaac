@@ -243,3 +243,17 @@ Errores: network y timeout (reintento automÃ¡tico una vez), server (una vez),
 - **Cálculo:** `DashboardCalculator` (dominio, sin widgets, `fl_chart` ni Firestore) calcula totales, categorías, serie mensual, saldo acumulado por día (Reto 1) y variación porcentual de egresos frente al mes anterior (Reto 2), respetando filtros y excluyendo elementos en papelera.
 - **Panel:** tercera pestaña (`/dashboard`) conectada al mismo `MovementsBloc` de la billetera, con filtros por tipo y rango de fechas, indicadores, gráfico circular por categoría, barras mensuales, línea de saldo acumulado, tarjeta de comparación y exportación CSV (Reto 3).
 - **Validación:** `flutter analyze` y `flutter test --concurrency=1 --timeout=60s`.
+
+## Sesión 9: pruebas, rendimiento y seguridad (D5)
+
+- **Pruebas:** unitarias y de bloc con `mocktail`, de widget, integración en
+  `integration_test/app_test.dart` y reglas de Firestore en `rules_test/`.
+  Ejecutar con `flutter test --concurrency=1`.
+- **Cobertura:** `flutter test --coverage` y `tool/coverage_summary.ps1`.
+- **Reglas con el emulador:** requiere Node 18+, Java 11+ y Firebase CLI.
+  `firebase emulators:exec --only firestore --project demo-wallet-unsaac
+  --config firebase.emulator.json "npm test --prefix rules_test"`.
+- **Secretos:** `gitleaks detect --source . --redact`. Detalle en
+  `docs/seguridad.md`.
+- **Rendimiento:** `flutter run --profile`; registrar la medición en DevTools
+  Performance y documentar la decisión en `docs/seguridad.md`.

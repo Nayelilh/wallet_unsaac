@@ -2,7 +2,8 @@
 
 ## Secretos
 - Herramienta: gitleaks (versión pendiente de registrar). Comando: `gitleaks detect --source . --redact --verbose`.
-- Resultado: pendiente de ejecutar el escaneo del historial.
+- Resultado: pendiente; no se ha confirmado que Gitleaks esté instalado ni se ha ejecutado el escaneo del historial.
+- Búsquedas dirigidas (`git log --all -S...` y listado de archivos sensibles): pendientes de ejecutar.
 - Falsos positivos: pendiente de revisar los resultados. `lib/firebase_options.dart` contiene marcadores `REEMPLAZAR_...`; son valores de ejemplo, no credenciales reales.
 
 ## Reglas de Firestore
@@ -17,12 +18,19 @@ Comando indicado:
 flutter build apk --release --obfuscate --split-debug-info=build/symbols
 ```
 
-Pendiente de ejecutar. Conserva `build/symbols` de forma segura y fuera del repositorio; se necesita para interpretar los reportes de fallos de la versión ofuscada.
+Pendiente de ejecutar. El comando escribe inicialmente en `build/symbols` dentro del proyecto; después mueve esa carpeta fuera del repositorio y consérvala de forma segura. Se necesita para interpretar los reportes de fallos de la versión ofuscada.
 
 ## Rendimiento con DevTools
 - Medición antes: pendiente de ejecutar `flutter run --profile` y grabar en DevTools → Performance.
 - Cambio aplicado tras el benchmark: cálculo en isolate para resúmenes de 10 000 movimientos o más; cálculo directo para resúmenes menores.
 - Captura y duración máxima de cuadro: pendientes.
+
+## Prueba de integración
+- Estado: no ejecutada. Chrome no admite este comando de integración; Android no tiene instaladas las Android SDK Command-line Tools ni un AVD; Windows requiere Visual Studio con el workload Desktop development with C++.
+- Captura de prueba aprobada: no disponible porque la prueba no llegó a iniciarse.
+
+## Revisión por pares
+- Pendiente de recibir tres hallazgos priorizados de una revisión por un compañero o compañera.
 
 ## Benchmark del cálculo del panel
 - 1 000 movimientos: directo 50.89 ms; `compute` 55.29 ms. Se conserva el cálculo directo.
