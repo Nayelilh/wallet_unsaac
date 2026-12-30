@@ -7,9 +7,8 @@ import 'package:wallet_unsaac/features/auth/data/repositories/firebase_auth_repo
 import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.dart';
 
-/// `true` = modo local (sin Firebase). Cámbialo a `false` cuando Firebase
-/// esté configurado con `flutterfire configure`.
-const bool useLocalMode = true;
+/// `true` = modo local (sin Firebase); `false` = Firebase Auth y Firestore.
+const bool useLocalMode = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

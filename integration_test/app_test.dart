@@ -36,6 +36,12 @@ void main() {
     await tester.tap(find.text('Panel'));
     await tester.pumpAndSettle();
     expect(find.byType(PieChart), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byType(BarChart),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.byType(BarChart), findsOneWidget);
   });
 }

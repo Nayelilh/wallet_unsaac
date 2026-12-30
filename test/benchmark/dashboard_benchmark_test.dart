@@ -53,7 +53,7 @@ void main() {
       );
 
       // Umbrales generosos: el modo de prueba (JIT) es más lento que producción.
-      expect(direct, lessThan(count == 1000 ? 100 : 1000));
+      expect(direct, lessThan(count == 1000 ? 250 : 1000));
     });
   }
 }

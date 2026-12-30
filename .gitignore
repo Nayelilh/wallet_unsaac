@@ -39,6 +39,11 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 gitleaks-report*.json
+google-services.json
+android/key.properties
+*.jks
+*.keystore
+*.p12
 
 # Symbolication related
 app.*.symbols

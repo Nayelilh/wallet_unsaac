@@ -1,0 +1,5 @@
+# Android release signing template (do not put real credentials here)
+storeFile=../wallet-unsaac-release.jks
+storePassword=REPLACE_WITH_LOCAL_STORE_PASSWORD
+keyAlias=REPLACE_WITH_LOCAL_KEY_ALIAS
+keyPassword=REPLACE_WITH_LOCAL_KEY_PASSWORD

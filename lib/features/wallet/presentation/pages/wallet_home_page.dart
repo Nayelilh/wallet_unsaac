@@ -72,9 +72,13 @@ class _WalletHomeView extends StatelessWidget {
               color: theme.colorScheme.primary,
             ),
             const SizedBox(width: 8),
-            const Text(
-              'Wallet UNSAAC',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+            const Expanded(
+              child: Text(
+                'Wallet UNSAAC',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+              ),
             ),
           ],
         ),

@@ -60,9 +60,18 @@ class FirestoreWalletRepository implements WalletRepository {
   @override
   Future<WalletSummary> addMovement(Movement movement) async {
     final uid = await _uid();
+    final now = DateTime.now();
     await _transactions(
       uid,
-    ).doc(movement.id).set(MovementFirestoreMapper.toMap(movement));
+    ).doc(movement.id).set({
+      ...MovementFirestoreMapper.toMap(movement),
+      'createdAt': Timestamp.fromDate(movement.createdAt ?? now),
+      'updatedAt': Timestamp.fromDate(now),
+      'createdBy': uid,
+      'deletedAt': movement.deletedAt == null
+          ? null
+          : Timestamp.fromDate(movement.deletedAt!),
+    });
     return loadSummary();
   }
 
@@ -79,6 +88,7 @@ class FirestoreWalletRepository implements WalletRepository {
     final data = MovementFirestoreMapper.toMap(movement);
     await _transactions(uid).doc(movement.id).set({
       ...data,
+      'updatedAt': Timestamp.fromDate(DateTime.now()),
       'deletedAt': movement.deletedAt == null
           ? null
           : Timestamp.fromDate(movement.deletedAt!),

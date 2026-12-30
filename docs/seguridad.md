@@ -1,38 +1,29 @@
-# Revisión de seguridad (Sesión 9)
+﻿# Revisión de seguridad y release · 29/12/2026
 
-## Secretos
-- Herramienta: gitleaks (versión pendiente de registrar). Comando: `gitleaks detect --source . --redact --verbose`.
-- Resultado: pendiente; no se ha confirmado que Gitleaks esté instalado ni se ha ejecutado el escaneo del historial.
-- Búsquedas dirigidas (`git log --all -S...` y listado de archivos sensibles): pendientes de ejecutar.
-- Falsos positivos: pendiente de revisar los resultados. `lib/firebase_options.dart` contiene marcadores `REEMPLAZAR_...`; son valores de ejemplo, no credenciales reales.
+## Secretos y archivos locales
 
-## Reglas de Firestore
-- Pruebas automáticas con el emulador: `rules_test/`.
-- Resultado: 23 pruebas aprobadas y 0 fallidas.
-- Hallazgo H1: corregido. `users/{uid}` valida que el documento contenga únicamente `displayName`, que sea texto y que tenga entre 1 y 120 caracteres.
+`android/key.properties` y los archivos `*.jks`, `*.keystore` y `*.p12` están excluidos en `.gitignore`. La plantilla `android/key.properties.example` contiene marcadores, sin credenciales. `android/app/google-services.json` también se excluye; `lib/firebase_options.dart` es configuración de cliente, no una credencial de cuenta de servicio.
 
-## Compilación ofuscada
-Comando indicado:
+Gitleaks se ejecutó con `gitleaks detect --source . --redact --verbose`: no encontró fugas en 68 commits ni en aproximadamente 375 MB revisados. Las claves públicas de cliente deben restringirse desde Firebase/Google Cloud.
 
-```powershell
-flutter build apk --release --obfuscate --split-debug-info=build/symbols
-```
+## Firebase y Firestore
 
-Pendiente de ejecutar. El comando escribe inicialmente en `build/symbols` dentro del proyecto; después mueve esa carpeta fuera del repositorio y consérvala de forma segura. Se necesita para interpretar los reportes de fallos de la versión ofuscada.
+El proyecto usa Firebase Auth y Cloud Firestore. Las reglas limitan documentos bajo `users/{uid}` al usuario autenticado cuyo UID coincide con `{uid}` y validan campos del perfil y transacciones. No hay una regla catch-all de lectura/escritura. Falta repetir las pruebas de reglas del emulador y adjuntar su salida.
 
-## Rendimiento con DevTools
-- Medición antes: pendiente de ejecutar `flutter run --profile` y grabar en DevTools → Performance.
-- Cambio aplicado tras el benchmark: cálculo en isolate para resúmenes de 10 000 movimientos o más; cálculo directo para resúmenes menores.
-- Captura y duración máxima de cuadro: pendientes.
+## Firma Android
 
-## Prueba de integración
-- Estado: no ejecutada. Chrome no admite este comando de integración; Android no tiene instaladas las Android SDK Command-line Tools ni un AVD; Windows requiere Visual Studio con el workload Desktop development with C++.
-- Captura de prueba aprobada: no disponible porque la prueba no llegó a iniciarse.
+`android/app/build.gradle.kts` usa el keystore indicado por `android/key.properties` cuando existe. Sin ese archivo, la variante release cae a firma debug y solo debe usarse para pruebas internas. `android/key.properties.example` documenta los campos sin valores reales. No se ha generado una clave privada de entrega ni se ha publicado en Google Play.
 
-## Revisión por pares
-- Pendiente de recibir tres hallazgos priorizados de una revisión por un compañero o compañera.
+El proyecto usa `2.0.0+2`. El archivo `build/app/outputs/bundle/release/app-release.aab` existe y contiene manifest y metadatos de firma, pero Flutter informó fallo al retirar símbolos de depuración nativos. Debe corregirse/validarse antes de presentarlo como build limpio o distribuirlo.
 
-## Benchmark del cálculo del panel
-- 1 000 movimientos: directo 50.89 ms; `compute` 55.29 ms. Se conserva el cálculo directo.
-- 10 000 movimientos: directo 505.68 ms; `compute` 483.69 ms. `compute` fue 21.99 ms más rápido en esta medición.
-- Decisión: usar `compute` desde 10 000 movimientos; con 1 000, el isolate fue más lento. Estos tiempos vienen de `flutter test`; falta contrastarlos con la captura de DevTools en modo profile.
+## Integración y rendimiento
+
+La integración en CRT LX3 (Android 14/API 34) pasó 1/1. `flutter analyze` no reportó observaciones. La suite y la suite con cobertura pasaron 158/158; cobertura total 76,4 %. El benchmark automatizado de 10 000 movimientos registró 415 ms directo y 538 ms con isolate en una ejecución; falta captura de Flutter DevTools en modo profile.
+
+## Pendiente
+
+- Instalar Android SDK Command-line Tools desde Android Studio SDK Manager y confirmar licencias Android.
+- Resolver el fallo de `strip debug symbols` y validar el AAB.
+- Repetir pruebas de reglas con el emulador y guardar la salida.
+- Obtener métricas/captura de DevTools y capturas de flujos manuales.
+- Adjuntar historial/prompts de Claude, modelo y fechas reales.

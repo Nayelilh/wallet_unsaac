@@ -11,6 +11,7 @@ import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/data/repositories/firestore_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
@@ -29,8 +30,10 @@ const _simulate = String.fromEnvironment('SIMULAR_ERROR');
 
 /// Con `--dart-define=SIMULAR_ERROR=lento|alta|carga` usa un repositorio de
 /// demostraciÃ³n. Sin la bandera, usa el repositorio en memoria normal.
-WalletRepository _buildRepository() {
-  final base = InMemoryWalletRepository();
+WalletRepository _buildRepository(FirebaseStatus firebaseStatus) {
+  final WalletRepository base = firebaseStatus.isReady
+      ? FirestoreWalletRepository()
+      : InMemoryWalletRepository();
   return switch (_simulate) {
     'lento' => FlakyWalletRepository(base),
     'alta' => FlakyWalletRepository(base, failWrites: 1),
@@ -75,7 +78,9 @@ class WalletApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
       providers: [
-        RepositoryProvider<WalletRepository>(create: (_) => _buildRepository()),
+        RepositoryProvider<WalletRepository>(
+          create: (_) => _buildRepository(firebaseStatus),
+        ),
         RepositoryProvider<ThemePreferences>.value(value: themePreferences),
         RepositoryProvider<AuthRepository>.value(value: authRepository),
         RepositoryProvider<WeatherRepository>(

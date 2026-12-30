@@ -208,19 +208,24 @@ abstract final class DashboardCalculator {
   }
 
   static List<DailyBalance> _dailyBalance(List<Movement> movements) {
-    final sorted = [...movements]..sort((a, b) => a.date.compareTo(b.date));
-    var running = 0.0;
-    final points = <DailyBalance>[];
-    for (final m in sorted) {
-      running += m.signedAmount;
-      final day = _dayOf(m.date);
-      if (points.isNotEmpty && points.last.day == day) {
-        points[points.length - 1] = DailyBalance(day: day, balance: running);
-      } else {
-        points.add(DailyBalance(day: day, balance: running));
-      }
+    // Agrupa primero por día y ordena solo los días distintos. Ordenar todos
+    // los movimientos cuesta O(n log n), aunque el gráfico solo necesita un
+    // punto por día.
+    final dailyChanges = <DateTime, double>{};
+    for (final movement in movements) {
+      final day = _dayOf(movement.date);
+      dailyChanges[day] =
+          (dailyChanges[day] ?? 0) + movement.signedAmount;
     }
-    return points;
+    final days = dailyChanges.keys.toList()..sort();
+    var running = 0.0;
+    return [
+      for (final day in days)
+        DailyBalance(
+          day: day,
+          balance: running += dailyChanges[day]!,
+        ),
+    ];
   }
 
   static ExpenseComparison? _comparison(List<Movement> active) {

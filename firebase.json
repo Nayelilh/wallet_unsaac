@@ -1,0 +1,25 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "wallet-unsaac-ddbf6",
+          "appId": "1:418095233071:android:aac1084fd8636f46b62eda",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "wallet-unsaac-ddbf6",
+          "configurations": {
+            "android": "1:418095233071:android:aac1084fd8636f46b62eda"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}
