@@ -61,9 +61,7 @@ class FirestoreWalletRepository implements WalletRepository {
   Future<WalletSummary> addMovement(Movement movement) async {
     final uid = await _uid();
     final now = DateTime.now();
-    await _transactions(
-      uid,
-    ).doc(movement.id).set({
+    await _transactions(uid).add({
       ...MovementFirestoreMapper.toMap(movement),
       'createdAt': Timestamp.fromDate(movement.createdAt ?? now),
       'updatedAt': Timestamp.fromDate(now),
